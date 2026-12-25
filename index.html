@@ -1,0 +1,2716 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Chartify — генератор графиков для презентаций и изображений</title>
+<meta name="description" content="Бесплатная автономная студия графиков на SVG: 9 типов диаграмм, настройка через GUI, XML и HTML+CSS, экспорт в PNG, SVG, WebP и HTML." />
+<meta property="og:title" content="Chartify — студия графиков" />
+<meta property="og:description" content="Создавайте графики для презентаций и изображений. Настройка через GUI, XML и HTML+CSS. Экспорт в PNG / SVG / WebP." />
+<meta property="og:type" content="website" />
+<meta name="theme-color" content="#262626" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236c4dff'/%3E%3Cpath d='M8 23v-7m8 7V9m8 14v-10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  /* =====================================================================
+     1. ТОКЕНЫ И СБРОС
+     ===================================================================== */
+  :root {
+    --bg-rail: #262626;
+    --bg-main: #262626;
+    --card: #2c2c2c;
+    --card-2: #242424;
+    --input: #202020;
+    --border: #404040;
+    --border-soft: #353535;
+
+    --text: #f5f5f5;
+    --text-2: #b5b5b5;
+    --muted: #8a8a8a;
+
+    --accent: #6c4dff;
+    --accent-hover: #7c61ff;
+    --accent-soft: rgba(108, 77, 255, 0.16);
+    --green: #26c485;
+    --blue: #66c3e6;
+    --yellow: #f8cf52;
+    --coral: #ef5350;
+
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-full: 999px;
+
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --rail-w: 66px;
+    --topbar-h: 62px;
+    --right-w: 320px;
+    --mobile-nav-h: 64px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg-main); color: var(--text);
+    font-family: var(--sans); font-size: 13px;
+    overflow: hidden; -webkit-font-smoothing: antialiased;
+  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #454545; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #5a5a5a; }
+
+  code {
+    font-family: var(--mono); font-size: 0.9em;
+    background: #202020; border: 1px solid var(--border);
+    color: #c8bcff; padding: 1px 5px; border-radius: 5px;
+  }
+
+  /* =====================================================================
+     2. КАРКАС (РЕЙЛ + ОБОЛОЧКА)
+     ===================================================================== */
+  .app { display: grid; grid-template-columns: var(--rail-w) 1fr; height: 100vh; background: var(--bg-main); }
+
+  .rail {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 8px; background: var(--bg-rail);
+    border-right: 1px solid var(--border-soft); gap: 8px; z-index: 30;
+  }
+  .rail-logo {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: linear-gradient(145deg, #7e63ff, #5b3cf0);
+    display: grid; place-items: center; color: #fff; margin-bottom: 14px;
+    box-shadow: 0 6px 18px rgba(108, 77, 255, 0.35); flex-shrink: 0;
+  }
+  .rail-btn {
+    position: relative; width: 44px; height: 44px; border-radius: 12px;
+    border: 0; background: transparent; color: #8c8c8c;
+    display: grid; place-items: center; cursor: pointer; transition: all .15s;
+  }
+  .rail-btn svg { width: 20px; height: 20px; }
+  .rail-btn:hover { color: #fff; background: #333; }
+  .rail-btn.active { color: var(--accent); background: rgba(108, 77, 255, 0.14); }
+  .rail-btn.active::before {
+    content: ""; position: absolute; left: -11px; top: 10px; bottom: 10px;
+    width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+  }
+  .rail-btn[data-tip]::after {
+    content: attr(data-tip); position: absolute; left: 54px; top: 50%; transform: translateY(-50%);
+    background: #171717; color: #fff; border: 1px solid var(--border);
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 7px;
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 80;
+  }
+  .rail-btn:hover::after { opacity: 1; }
+  .rail-spacer { flex: 1; }
+
+  .shell { display: grid; grid-template-rows: var(--topbar-h) 1fr; min-width: 0; min-height: 0; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; border-bottom: 1px solid var(--border-soft);
+    background: var(--bg-main); gap: 12px; z-index: 25;
+  }
+  .top-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+  .brand-word { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+  .brand-word i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .save-badge {
+    font-size: 11px; color: var(--muted); white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .save-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  .search-wrap { position: relative; max-width: 280px; flex: 1; }
+  .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
+  .search-wrap input {
+    width: 100%; height: 35px; padding: 0 12px 0 33px;
+    background: transparent; border: 1px solid transparent; border-radius: 10px;
+    color: var(--text); font-size: 12.5px; transition: all .15s;
+  }
+  .search-wrap input:hover { background: var(--card-2); }
+  .search-wrap input:focus { background: var(--input); border-color: var(--border); outline: none; }
+  .search-wrap input::placeholder { color: #787878; }
+
+  .top-right { display: flex; align-items: center; gap: 7px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 12px; border-radius: 9px; font-family: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all .14s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: #363636; border-color: #525252; }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.36; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(108, 77, 255, 0.3); }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+  .btn-ghost:hover:not(:disabled) { background: #333; color: #fff; }
+  .btn-danger { color: #ff9c9a; border-color: rgba(239,83,80,.35); background: rgba(239,83,80,.08); }
+  .btn-danger:hover:not(:disabled) { background: rgba(239,83,80,.18); }
+  .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+  .btn-icon { width: 34px; height: 34px; padding: 0; border-radius: 9px; }
+
+  .view { display: none; min-height: 0; min-width: 0; height: 100%; }
+  .view.active { display: grid; }
+
+  /* =====================================================================
+     3. СТУДИЯ
+     ===================================================================== */
+  #view-studio { grid-template-columns: 1fr var(--right-w); position: relative; }
+  #view-studio.drawer-closed { grid-template-columns: 1fr 0px; }
+  #view-studio.drawer-closed .drawer { opacity: 0; pointer-events: none; overflow: hidden; border-left: 0; }
+
+  .main-scroll {
+    padding: 18px 22px 24px; overflow-y: auto; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; gap: 15px;
+  }
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .page-head h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .head-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .view-toggle {
+    display: inline-flex; gap: 3px; background: #202020; border: 1px solid var(--border-soft);
+    padding: 3px; border-radius: 9px;
+  }
+  .view-toggle button {
+    background: transparent; border: 0; color: var(--muted); padding: 5px 10px;
+    border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 11.5px; font-weight: 600;
+  }
+  .view-toggle button.active { background: var(--accent); color: #fff; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+  .chart-card { display: flex; flex-direction: column; flex: 1; min-height: 360px; }
+  .chart-card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft);
+  }
+  .preset-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .preset-tabs .card-ttl { font-size: 13px; font-weight: 700; margin-right: 8px; }
+  .preset-pill {
+    background: transparent; border: 0; color: var(--muted); padding: 5px 9px;
+    border-radius: 7px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 500; white-space: nowrap;
+  }
+  .preset-pill:hover { color: var(--text); background: #353535; }
+  .preset-pill.active { color: #fff; font-weight: 600; background: #3a3a3a; }
+
+  .chart-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .dim-chip {
+    font-family: var(--mono); font-size: 11px; color: var(--text-2);
+    background: #202020; border: 1px solid var(--border-soft); padding: 4px 8px; border-radius: 7px;
+  }
+
+  .canvas-area {
+    position: relative; flex: 1; display: flex;
+    padding: 18px; min-height: 280px; overflow: auto;
+    background: radial-gradient(circle at 50% 0%, rgba(108, 77, 255, 0.045), transparent 60%), #262626;
+  }
+  .zoom-sizer { position: relative; margin: auto; flex-shrink: 0; }
+  .artboard-holder {
+    position: relative; transform-origin: top left; border-radius: 12px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.35);
+  }
+  .artboard-holder.checker {
+    background-color: #f4f4f5;
+    background-image:
+      linear-gradient(45deg, #d4d4d8 25%, transparent 25%),
+      linear-gradient(-45deg, #d4d4d8 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #d4d4d8 75%),
+      linear-gradient(-45deg, transparent 75%, #d4d4d8 75%);
+    background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  }
+  .artboard-inner { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .artboard-inner > svg, .mini-box svg { display: block; width: 100%; height: 100%; }
+  .html-overlay-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .safe-guide {
+    position: absolute; inset: 5%; border: 1.5px dashed rgba(108, 77, 255, 0.85);
+    border-radius: 8px; pointer-events: none; z-index: 8;
+  }
+  .safe-guide::after {
+    content: "Охранная зона 5%"; position: absolute; top: 8px; right: 10px;
+    background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+  }
+
+  .chart-card-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 16px; border-top: 1px solid var(--border-soft); gap: 10px; flex-wrap: wrap;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .inline-chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-2); }
+  .inline-chk input { accent-color: var(--accent); }
+  .zoom-box { display: flex; align-items: center; gap: 5px; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; flex-shrink: 0; }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 13px 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 98px;
+  }
+  .stat-card .s-lbl { font-size: 11.5px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; }
+  .stat-card .s-val { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+  .stat-card .s-sub { font-size: 11px; color: var(--muted); }
+  .s-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .stat-card.accent-card {
+    background: linear-gradient(150deg, #7456ff 0%, #5e3df2 100%);
+    border-color: #8269ff; color: #fff; cursor: pointer;
+    box-shadow: 0 10px 26px rgba(108, 77, 255, 0.28); transition: transform .15s;
+  }
+  .stat-card.accent-card:hover { transform: translateY(-2px); }
+  .stat-card.accent-card .s-lbl, .stat-card.accent-card .s-sub { color: rgba(255,255,255,.86); }
+
+  /* Правая сворачиваемая панель */
+  .drawer { display: flex; flex-direction: column; background: var(--card); border-left: 1px solid var(--border); min-height: 0; transition: opacity .15s; }
+  .drawer-toggle {
+    position: fixed; right: calc(var(--right-w) - 13px); top: 118px;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #3d3d3d; border: 1px solid #575757; color: #fff; cursor: pointer;
+    display: grid; place-items: center; font-size: 12px; z-index: 28; transition: right .15s, transform .15s;
+  }
+  .drawer-toggle:hover { background: var(--accent); border-color: var(--accent); }
+  #view-studio.drawer-closed .drawer-toggle { right: 14px; transform: rotate(180deg); }
+
+  .drawer-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 12px 14px 0; gap: 4px; border-bottom: 1px solid var(--border-soft); }
+  .d-tab {
+    background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+    padding: 7px 2px 10px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .d-tab:hover { color: var(--text); }
+  .d-tab.active { color: #fff; border-bottom-color: var(--accent); }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 14px 16px 26px; min-height: 0; }
+  .d-pane { display: none; }
+  .d-pane.active { display: block; }
+
+  .ctx-hide { display: none !important; }
+
+  /* =====================================================================
+     4. КОНТРОЛЫ
+     ===================================================================== */
+  .group { margin-bottom: 15px; padding-bottom: 13px; border-bottom: 1px solid var(--border-soft); }
+  .group:last-child { border-bottom: 0; margin-bottom: 0; }
+  .group-title { font-size: 10.5px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 9px; display: flex; justify-content: space-between; }
+  .field { margin-top: 9px; }
+  .field:first-child { margin-top: 0; }
+  .field label { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--text-2); margin-bottom: 5px; font-weight: 500; }
+  .field label .val { font-family: var(--mono); font-size: 10.5px; color: #c7bbff; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+
+  input[type="text"], input[type="number"], input[type="search"], select, textarea {
+    width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--border);
+    border-radius: var(--r-sm); padding: 7px 9px; font-family: inherit; font-size: 12.5px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input[type="color"] { width: 100%; height: 31px; padding: 2px; background: var(--input); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 2px 0 0; }
+
+  .toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 7px; padding: 7px 10px; background: var(--card-2);
+    border: 1px solid var(--border-soft); border-radius: var(--r-sm); cursor: pointer; font-size: 12px; color: var(--text-2);
+  }
+  .toggle input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; width: 34px; height: 19px; border-radius: 99px;
+    background: #3d3d3d; position: relative; cursor: pointer; transition: background .16s; flex-shrink: 0;
+  }
+  .toggle input[type="checkbox"]::after {
+    content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff; transition: transform .16s;
+  }
+  .toggle input[type="checkbox"]:checked { background: var(--accent); }
+  .toggle input[type="checkbox"]:checked::after { transform: translateX(15px); }
+
+  .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .type-btn {
+    display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid var(--border-soft); color: var(--text-2);
+    cursor: pointer; text-align: left; font-family: inherit;
+  }
+  .type-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
+  .type-btn strong { display: block; font-size: 11.5px; color: var(--text); }
+  .type-btn span { display: block; font-size: 9.8px; color: var(--muted); }
+  .type-btn:hover { border-color: #555; }
+  .type-btn.active { background: var(--accent-soft); border-color: var(--accent); }
+  .type-btn.active svg { color: #b7a8ff; }
+
+  .palette-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .palette-btn {
+    background: var(--card-2); border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: 7px 9px; cursor: pointer; text-align: left; color: var(--text); font-size: 11px; font-weight: 600; font-family: inherit;
+  }
+  .palette-btn .swatches { display: flex; gap: 3px; margin-top: 5px; }
+  .palette-btn .swatches span { flex: 1; height: 7px; border-radius: 3px; }
+  .palette-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* =====================================================================
+     5. ТАБЛИЦА, КОД, СПРАВОЧНИК
+     ===================================================================== */
+  #view-data, #view-code { grid-template-columns: 1.2fr 0.85fr; gap: 16px; padding: 20px 22px; overflow: hidden; }
+  .panel-card { display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--border-soft); gap: 10px; flex-wrap: wrap; }
+  .panel-head h2 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .panel-head .sub { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+  .panel-body { flex: 1; overflow: auto; padding: 15px 16px; min-height: 0; }
+
+  .table-wrap { border: 1px solid var(--border); border-radius: 12px; overflow: auto; background: var(--input); }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.data-table th, table.data-table td { border-bottom: 1px solid var(--border-soft); border-right: 1px solid var(--border-soft); padding: 4px 6px; min-width: 112px; }
+  table.data-table th:last-child, table.data-table td:last-child { border-right: 0; }
+  table.data-table tr:last-child td { border-bottom: 0; }
+  table.data-table th { background: #292929; position: sticky; top: 0; z-index: 2; }
+  table.data-table input[type="text"], table.data-table input[type="number"] { border: 0; background: transparent; padding: 6px; }
+  table.data-table input:focus { background: rgba(108, 77, 255, 0.14); }
+  .series-head { display: flex; align-items: center; gap: 5px; }
+  .series-head input[type="color"], .row-color { width: 22px; height: 22px; border-radius: 6px; padding: 1px; flex-shrink: 0; }
+  .del-x { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 2px 5px; border-radius: 5px; }
+  .del-x:hover { color: var(--coral); background: rgba(239,83,80,.15); }
+
+  .mini-wrap { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 240px; padding: 16px; background: #232323; }
+  .mini-box { position: relative; border-radius: 10px; overflow: hidden; box-shadow: 0 14px 36px rgba(0,0,0,.38); }
+  .mini-box.checker {
+    background-color: #f4f4f5;
+    background-image:
+      linear-gradient(45deg, #d4d4d8 25%, transparent 25%),
+      linear-gradient(-45deg, #d4d4d8 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #d4d4d8 75%),
+      linear-gradient(-45deg, transparent 75%, #d4d4d8 75%);
+    background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+
+  .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: #202020; border: 1px solid var(--border-soft); gap: 2px; }
+  .seg button { background: transparent; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .code-pane { display: none; flex-direction: column; flex: 1; min-height: 0; }
+  .code-pane.active { display: flex; }
+  .code-editor {
+    width: 100%; height: 100%; min-height: 180px;
+    background: #1c1c1c !important; color: #eceaf5 !important;
+    font-family: var(--mono) !important; font-size: 12px !important; line-height: 1.56;
+    padding: 13px !important; border: 1px solid var(--border) !important; border-radius: 11px !important; resize: none; tab-size: 2;
+  }
+  .status-line { margin-top: 9px; padding: 7px 11px; border-radius: 8px; font-family: var(--mono); font-size: 11px; border: 1px solid transparent; }
+  .status-line.ok { background: rgba(38,196,133,.12); border-color: rgba(38,196,133,.35); color: #67e5b0; }
+  .status-line.err { background: rgba(239,83,80,.12); border-color: rgba(239,83,80,.35); color: #ff9a98; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .chip { background: #222; border: 1px solid var(--border); color: var(--text-2); font-family: var(--mono); font-size: 10.5px; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); color: #fff; background: var(--accent-soft); }
+  .split-editors { display: grid; grid-template-rows: 1.2fr 0.8fr; gap: 12px; flex: 1; min-height: 0; }
+  .editor-block { display: flex; flex-direction: column; min-height: 0; }
+  .editor-label { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; gap: 6px; flex-wrap: wrap; }
+
+  #view-docs { grid-template-columns: 260px 1fr; overflow: hidden; }
+  .docs-nav { display: flex; flex-direction: column; gap: 6px; padding: 18px 14px; border-right: 1px solid var(--border-soft); background: #242424; overflow-y: auto; }
+  .docs-nav-item { display: flex; align-items: center; gap: 9px; width: 100%; background: transparent; border: 1px solid transparent; color: var(--text-2); padding: 9px 11px; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600; text-align: left; }
+  .docs-nav-item .num { font-family: var(--mono); font-size: 10px; color: var(--accent); }
+  .docs-nav-item:hover { background: #2f2f2f; color: #fff; }
+  .docs-nav-item.active { background: var(--accent-soft); border-color: rgba(108,77,255,.45); color: #fff; }
+  .docs-content { overflow-y: auto; padding: 24px clamp(18px, 4vw, 48px) 60px; }
+  .docs-inner { max-width: 860px; margin: 0 auto; }
+  .doc-section { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 22px 24px; margin-bottom: 16px; }
+  .doc-section.hidden { display: none; }
+  .doc-kicker { display: inline-block; font-size: 10.5px; font-weight: 700; background: var(--accent-soft); color: #bfb1ff; padding: 3px 9px; border-radius: var(--r-full); margin-bottom: 9px; }
+  .doc-section h1 { margin: 0 0 8px; font-size: 24px; }
+  .doc-section h2 { margin: 0 0 10px; font-size: 18px; }
+  .doc-section p { margin: 0 0 10px; color: var(--text-2); line-height: 1.58; font-size: 13.5px; }
+  .doc-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .doc-step { padding: 14px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--border-soft); }
+  .doc-step .sn { font-family: var(--mono); font-size: 10px; color: var(--accent); font-weight: 700; }
+  .doc-step strong { display: block; margin: 4px 0; font-size: 13.5px; }
+  .doc-step span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .doc-table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--border-soft); border-radius: 10px; }
+  .doc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 480px; }
+  .doc-table th, .doc-table td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  .doc-table tr:last-child td { border-bottom: 0; }
+  .doc-table th { background: #242424; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+  .doc-table td { color: var(--text-2); }
+  .code-sample { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; background: #1c1c1c; overflow: hidden; }
+  .code-sample-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #252525; border-bottom: 1px solid var(--border-soft); font-family: var(--mono); font-size: 11px; color: var(--text-2); gap: 8px; flex-wrap: wrap; }
+  .code-sample pre { margin: 0; padding: 13px; overflow-x: auto; font-family: var(--mono); font-size: 11.8px; line-height: 1.52; color: #eceaf5; }
+  .kbd { display: inline-block; font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 5px; background: #363636; border: 1px solid #525252; color: #fff; }
+
+  /* =====================================================================
+     6. МОДАЛКИ, ТУЛТИП, ТОСТЫ, МОБИЛЬНАЯ НАВИГАЦИЯ
+     ===================================================================== */
+  .mobile-nav { display: none; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(12, 12, 12, 0.72); display: none; align-items: center; justify-content: center; z-index: 200; padding: 18px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { width: min(580px, 100%); background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 28px 80px rgba(0,0,0,.6); overflow: hidden; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); font-weight: 700; font-size: 15.5px; }
+  .modal-body { padding: 16px 18px; max-height: 75vh; overflow-y: auto; }
+  .modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 13px 18px; border-top: 1px solid var(--border-soft); background: #262626; }
+
+  .fmt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .fmt-btn { background: var(--card-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 9px 6px; color: var(--text); cursor: pointer; text-align: center; font-family: inherit; }
+  .fmt-btn strong { display: block; font-size: 13px; margin-bottom: 2px; }
+  .fmt-btn span { font-size: 10px; color: var(--muted); }
+  .fmt-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fmt-btn.active span { color: rgba(255,255,255,.82); }
+
+  .exp-preview-strip {
+    margin-bottom: 12px; padding: 10px; border-radius: 11px; background: #202020; border: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: center; min-height: 110px; max-height: 160px; overflow: hidden;
+  }
+  .exp-preview-strip img { max-width: 100%; max-height: 138px; border-radius: 6px; object-fit: contain; }
+  .exp-summary {
+    margin-top: 12px; padding: 10px 13px; border-radius: 10px; background: #202020; border: 1px solid var(--border-soft);
+    font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .exp-summary b { color: #fff; font-family: var(--mono); }
+
+  .draft-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 10px; background: var(--card-2);
+    border: 1px solid var(--border-soft); margin-bottom: 8px;
+  }
+  .draft-item strong { display: block; font-size: 13px; }
+  .draft-item span { font-size: 11px; color: var(--muted); }
+
+  #chartTooltip {
+    position: fixed; pointer-events: none; z-index: 160;
+    background: linear-gradient(145deg, #7455ff, #5d3df2); color: #fff;
+    border-radius: 12px; padding: 10px 14px;
+    box-shadow: 0 14px 36px rgba(108, 77, 255, 0.45);
+    opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s; min-width: 130px;
+  }
+  #chartTooltip.show { opacity: 1; transform: translateY(0); }
+  #chartTooltip .tt-lbl { font-size: 10.5px; color: rgba(255,255,255,.82); margin-bottom: 3px; }
+  #chartTooltip .tt-val { font-size: 19px; font-weight: 800; line-height: 1.1; }
+  #chartTooltip .tt-ser { font-size: 10.5px; color: rgba(255,255,255,.86); margin-top: 3px; }
+
+  .toast-wrap { position: fixed; right: 20px; bottom: 20px; z-index: 300; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast { background: #1b1b1b; color: #fff; border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+  .toast.ok { border-color: var(--green); }
+  .toast.err { border-color: var(--coral); }
+
+  @media (max-width: 1120px) {
+    .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :root { --right-w: 290px; }
+  }
+  @media (max-width: 860px) {
+    html, body { height: auto; min-height: 100%; overflow-y: auto; overflow-x: hidden; }
+    .app { display: block; height: auto; min-height: 100dvh; padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px)); }
+    .rail, .drawer-toggle, .search-wrap, .save-badge { display: none; }
+    .topbar { position: sticky; top: 0; height: auto; padding: 10px 12px; gap: 8px; }
+    .top-right { gap: 5px; }
+    .top-right .btn { padding: 6px 9px; font-size: 11.5px; }
+    .top-right .btn-icon { width: 32px; height: 32px; padding: 0; }
+    #importBtn, #shareBtn { display: none; }
+
+    #view-studio, #view-studio.drawer-closed { display: none; grid-template-columns: 1fr; }
+    #view-studio.active { display: flex; flex-direction: column; }
+    .main-scroll { padding: 12px 12px 10px; overflow: visible; gap: 12px; }
+    .page-head h1 { font-size: 18px; }
+    .chart-card { min-height: 270px; flex: none; }
+    .preset-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+    .preset-tabs::-webkit-scrollbar { display: none; }
+    .canvas-area { padding: 12px; min-height: 220px; max-height: 46vh; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .stat-card { padding: 11px 12px; min-height: 86px; }
+    .stat-card .s-val { font-size: 19px; }
+
+    .drawer { margin: 0 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); }
+    #view-studio.drawer-closed .drawer { opacity: 1; pointer-events: auto; }
+    .drawer-body { overflow: visible; }
+
+    #view-data, #view-code, #view-docs { grid-template-columns: 1fr; padding: 12px; gap: 12px; overflow: visible; height: auto; }
+    .panel-body { overflow: visible; }
+    .mini-wrap { min-height: 220px; padding: 12px; }
+    .split-editors { grid-template-rows: 260px 210px; }
+    .code-editor { min-height: 260px; font-size: 13px !important; }
+    .docs-nav { flex-direction: row; overflow-x: auto; padding: 10px; gap: 6px; border-right: 0; border-bottom: 1px solid var(--border); border-radius: 12px; }
+    .docs-nav input[type="search"] { min-width: 160px; }
+    .docs-nav-item { width: auto; white-space: nowrap; flex-shrink: 0; }
+    .docs-content { padding: 4px 0 20px; overflow: visible; }
+    .doc-section { padding: 16px; }
+    .doc-steps { grid-template-columns: 1fr; }
+
+    input[type="text"], input[type="number"], input[type="search"], select, textarea { font-size: 16px; padding: 9px 10px; }
+    .row-3 { grid-template-columns: 1fr; }
+    .fmt-grid { grid-template-columns: repeat(2, 1fr); }
+
+    .mobile-nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      height: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px));
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      background: #232323; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; z-index: 90;
+    }
+    .m-nav-btn {
+      background: transparent; border: 0; color: var(--muted); border-radius: 10px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-family: inherit; font-size: 10.5px; font-weight: 600;
+    }
+    .m-nav-btn svg { width: 19px; height: 19px; }
+    .m-nav-btn.active { color: #fff; background: var(--accent-soft); }
+    .m-nav-btn.active svg { color: #a895ff; }
+
+    .modal-backdrop { align-items: flex-end; padding: 0; }
+    .modal { width: 100%; border-radius: 18px 18px 0 0; max-height: 90dvh; }
+    .modal-foot .btn { flex: 1; }
+    .toast-wrap { right: 12px; left: 12px; bottom: calc(var(--mobile-nav-h) + 12px); }
+    .toast { text-align: center; }
+  }
+  @media (max-width: 440px) {
+    .row-2 { grid-template-columns: 1fr; }
+  }
+</style>
+<style id="userCssLive"></style>
+</head>
+<body>
+<div class="app">
+  <!-- ЛЕВЫЙ РЕЙЛ -->
+  <aside class="rail" aria-label="Навигация">
+    <div class="rail-logo" title="Chartify">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M5 19V11"/><path d="M12 19V5"/><path d="M19 19v-8"/>
+      </svg>
+    </div>
+    <button class="rail-btn active" data-view="studio" data-tip="Студия">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    </button>
+    <button class="rail-btn" data-view="data" data-tip="Таблица данных">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
+    </button>
+    <button class="rail-btn" data-view="code" data-tip="Код XML / CSS">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M14 7l-4 10"/></svg>
+    </button>
+    <button class="rail-btn" data-view="docs" data-tip="Документация">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+    </button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" id="openDraftsBtn" data-tip="Мои черновики">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7a2 2 0 012-2h5l2 2h5a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z"/></svg>
+    </button>
+    <button class="rail-btn" id="railExportBtn" data-tip="Экспорт">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+    </button>
+  </aside>
+
+  <!-- ОБОЛОЧКА -->
+  <div class="shell">
+    <header class="topbar">
+      <div class="top-left">
+        <div class="brand-word">Chartify<i></i></div>
+        <span class="save-badge" id="saveBadge" title="Автосохранение в браузере"><span class="dot"></span>Сохранено</span>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" id="globalSearch" placeholder="Поиск по справке (Enter)…" />
+        </div>
+      </div>
+      <div class="top-right">
+        <button class="btn btn-icon btn-ghost" id="undoBtn" title="Отменить (Ctrl+Z)" disabled>↶</button>
+        <button class="btn btn-icon btn-ghost" id="redoBtn" title="Повторить (Ctrl+Shift+Z)" disabled>↷</button>
+        <button class="btn btn-ghost" id="shareBtn" title="Скопировать ссылку на этот график">Ссылка</button>
+        <button class="btn" id="importBtn">Импорт</button>
+        <input type="file" id="importFile" accept=".xml,.json,.csv,.tsv,.txt" hidden />
+        <button class="btn btn-primary" id="openExportBtn">+ Экспорт</button>
+      </div>
+    </header>
+
+    <!-- ==================== 01. СТУДИЯ ==================== -->
+    <section class="view active" id="view-studio">
+      <div class="main-scroll">
+        <div class="page-head">
+          <h1>Студия графиков</h1>
+          <div class="head-tools">
+            <div class="view-toggle" id="modeToggle">
+              <button data-mode="presentation" class="active">Презентация</button>
+              <button data-mode="image">Изображение</button>
+            </div>
+            <button class="btn btn-sm" id="resetProjectBtn" title="Сбросить к исходному шаблону">Сброс</button>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-card-head">
+            <div class="preset-tabs">
+              <span class="card-ttl">Темы:</span>
+              <button class="preset-pill active" data-preset="graphite">Графит</button>
+              <button class="preset-pill" data-preset="light">Светлый</button>
+              <button class="preset-pill" data-preset="violet">Индиго</button>
+              <button class="preset-pill" data-preset="slate">Грифель</button>
+              <button class="preset-pill" data-preset="transparent">Прозрачный</button>
+            </div>
+            <div class="chart-actions">
+              <span class="dim-chip" id="dimBadge">1280 × 720 · 16:9</span>
+              <button class="btn btn-sm" id="quickPngBtn">PNG 2×</button>
+            </div>
+          </div>
+
+          <div class="canvas-area" id="viewport">
+            <div class="zoom-sizer" id="zoomSizer">
+              <div class="artboard-holder" id="artboardHolder">
+                <div class="artboard-inner gs-scope" id="artboardInner">
+                  <div id="svgMount" style="width:100%;height:100%;"></div>
+                  <div class="html-overlay-layer" id="htmlOverlay"></div>
+                  <div class="safe-guide" id="safeGuide" style="display:none;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-card-foot">
+            <label class="inline-chk"><input type="checkbox" id="safeToggle" />Охранная зона 5%</label>
+            <div class="zoom-box">
+              <button class="btn btn-sm btn-ghost" id="zoomOutBtn">−</button>
+              <span id="zoomLabel" style="font-family:var(--mono);min-width:44px;text-align:center;">Fit</span>
+              <button class="btn btn-sm btn-ghost" id="zoomInBtn">+</button>
+              <button class="btn btn-sm" id="zoomFitBtn">Вписать</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="s-lbl"><span>Сумма</span><span class="s-dot" style="background:var(--green)"></span></div>
+            <div class="s-val" id="statSum">0</div>
+            <div class="s-sub" id="statSumSub">по всем сериям</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-lbl"><span>Максимум</span><span class="s-dot" style="background:var(--blue)"></span></div>
+            <div class="s-val" id="statMax">0</div>
+            <div class="s-sub" id="statMaxSub">пик</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-lbl"><span>Структура</span><span class="s-dot" style="background:var(--yellow)"></span></div>
+            <div class="s-val" id="statShape">2 × 8</div>
+            <div class="s-sub">серий × категорий</div>
+          </div>
+          <div class="stat-card accent-card" id="statExportCard" role="button" tabindex="0">
+            <div class="s-lbl"><span>Готово к выпуску</span><span>→</span></div>
+            <div class="s-val" style="font-size:20px;">Экспорт</div>
+            <div class="s-sub" id="statFormatSub">PNG · SVG · HTML · XML</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="drawer-toggle" id="drawerToggleBtn" title="Скрыть / показать настройки">→</button>
+
+      <aside class="drawer" id="drawer">
+        <div class="drawer-tabs">
+          <button class="d-tab active" data-dtab="type">Тип</button>
+          <button class="d-tab" data-dtab="sheet">Лист</button>
+          <button class="d-tab" data-dtab="text">Текст</button>
+          <button class="d-tab" data-dtab="style">Стиль</button>
+        </div>
+
+        <div class="drawer-body">
+          <!-- Тип -->
+          <div class="d-pane active" id="dpane-type">
+            <div class="group">
+              <div class="group-title"><span>Тип графика</span><span>9</span></div>
+              <div class="type-grid" id="chartTypeGrid"></div>
+            </div>
+            <div class="group">
+              <div class="group-title"><span>Цветовая палитра</span></div>
+              <div class="palette-grid" id="paletteGrid"></div>
+            </div>
+          </div>
+
+          <!-- Лист -->
+          <div class="d-pane" id="dpane-sheet">
+            <div class="group">
+              <div class="group-title"><span>Размер холста</span></div>
+              <div class="field">
+                <label>Формат</label>
+                <select id="sizePresetSelect">
+                  <option value="1280x720">16:9 Слайд HD (1280 × 720)</option>
+                  <option value="1920x1080">16:9 FullHD (1920 × 1080)</option>
+                  <option value="1200x900">4:3 Презентация (1200 × 900)</option>
+                  <option value="1080x1080">1:1 Квадрат (1080 × 1080)</option>
+                  <option value="1080x1350">4:5 Вертикаль (1080 × 1350)</option>
+                  <option value="1080x1920">9:16 Сторис (1080 × 1920)</option>
+                  <option value="1000x540">Виджет дашборда (1000 × 540)</option>
+                  <option value="custom">Свой размер</option>
+                </select>
+              </div>
+              <div class="row-2">
+                <div class="field"><label>Ширина</label><input type="number" id="inWidth" min="320" max="4096" step="10" /></div>
+                <div class="field"><label>Высота</label><input type="number" id="inHeight" min="240" max="4096" step="10" /></div>
+              </div>
+              <div class="row-2">
+                <div class="field"><label>Поля <span class="val" id="valPadding"></span></label><input type="range" id="inPadding" min="20" max="140" /></div>
+                <div class="field"><label>Углы <span class="val" id="valRadius"></span></label><input type="range" id="inRadius" min="0" max="60" /></div>
+              </div>
+            </div>
+            <div class="group">
+              <div class="group-title"><span>Фон и рамка</span></div>
+              <label class="toggle"><span>Прозрачный фон</span><input type="checkbox" id="inTransparent" /></label>
+              <label class="toggle"><span>Градиент фона</span><input type="checkbox" id="inGradient" /></label>
+              <div class="row-2">
+                <div class="field"><label>Цвет 1</label><input type="color" id="inBg" /></div>
+                <div class="field"><label>Цвет 2</label><input type="color" id="inBg2" /></div>
+              </div>
+              <label class="toggle"><span>Обводка листа</span><input type="checkbox" id="inShowBorder" /></label>
+              <div class="row-2">
+                <div class="field"><label>Цвет</label><input type="color" id="inBorderColor" /></div>
+                <div class="field"><label>Толщина</label><input type="number" id="inBorderWidth" min="0" max="16" /></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Текст и числа -->
+          <div class="d-pane" id="dpane-text">
+            <div class="group">
+              <div class="group-title"><span>Заголовки</span></div>
+              <div class="field"><label>Заголовок</label><input type="text" id="inTitle" /></div>
+              <div class="field"><label>Подзаголовок</label><input type="text" id="inSubtitle" /></div>
+              <div class="row-3">
+                <div class="field"><label>Заг. px</label><input type="number" id="inTitleSize" min="14" max="72" /></div>
+                <div class="field"><label>Подз. px</label><input type="number" id="inSubtitleSize" min="10" max="40" /></div>
+                <div class="field">
+                  <label>Выравн.</label>
+                  <select id="inTitleAlign">
+                    <option value="left">Слева</option>
+                    <option value="center">Центр</option>
+                    <option value="right">Справа</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="group">
+              <div class="group-title"><span>Формат чисел</span></div>
+              <div class="row-3">
+                <div class="field"><label>Префикс</label><input type="text" id="inPrefix" placeholder="₽ / $" /></div>
+                <div class="field"><label>Суффикс</label><input type="text" id="inSuffix" placeholder="% / м" /></div>
+                <div class="field"><label>Знаков</label><input type="number" id="inDecimals" min="0" max="3" /></div>
+              </div>
+              <label class="toggle"><span>Разделители тысяч (1 250)</span><input type="checkbox" id="inSpaceSep" /></label>
+            </div>
+            <div class="group">
+              <div class="group-title"><span>Оси и легенда</span></div>
+              <div class="row-2" data-ctx="cartesian">
+                <div class="field"><label>Ось X</label><input type="text" id="inXAxis" /></div>
+                <div class="field"><label>Ось Y</label><input type="text" id="inYAxis" /></div>
+              </div>
+              <div class="field">
+                <label>Легенда</label>
+                <select id="inLegendPos">
+                  <option value="top">Сверху</option>
+                  <option value="bottom">Снизу</option>
+                  <option value="right">Справа</option>
+                  <option value="none">Скрыть</option>
+                </select>
+              </div>
+            </div>
+            <div class="group">
+              <div class="group-title"><span>Сноски</span></div>
+              <div class="field"><label>Источник</label><input type="text" id="inFootnote" /></div>
+              <div class="field"><label>Водяной знак</label><input type="text" id="inWatermark" placeholder="@brand" /></div>
+            </div>
+          </div>
+
+          <!-- Стиль -->
+          <div class="d-pane" id="dpane-style">
+            <div class="group">
+              <div class="group-title"><span>Шрифт и цвета</span></div>
+              <div class="field">
+                <label>Шрифт</label>
+                <select id="inFont">
+                  <option value="'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif">Современный Sans</option>
+                  <option value="Georgia, 'Times New Roman', serif">Классический Serif</option>
+                  <option value="'Trebuchet MS', Verdana, sans-serif">Презентационный</option>
+                  <option value="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">Моноширинный Mono</option>
+                </select>
+              </div>
+              <div class="row-3">
+                <div class="field"><label>Текст</label><input type="color" id="inTextColor" /></div>
+                <div class="field"><label>Подписи</label><input type="color" id="inMutedColor" /></div>
+                <div class="field"><label>Сетка</label><input type="color" id="inGridColor" /></div>
+              </div>
+            </div>
+
+            <div class="group">
+              <div class="group-title"><span>Геометрия</span></div>
+              <div class="row-2" data-ctx="bars">
+                <div class="field"><label>Скругл. <span class="val" id="valBarRadius"></span></label><input type="range" id="inBarRadius" min="0" max="28" /></div>
+                <div class="field"><label>Зазор <span class="val" id="valBarGap"></span></label><input type="range" id="inBarGap" min="0.05" max="0.65" step="0.01" /></div>
+              </div>
+              <div class="row-2" data-ctx="lines">
+                <div class="field"><label>Линия <span class="val" id="valStrokeW"></span></label><input type="range" id="inStrokeW" min="1" max="10" step="0.5" /></div>
+                <div class="field"><label>Точки <span class="val" id="valDotSize"></span></label><input type="range" id="inDotSize" min="2" max="12" step="0.5" /></div>
+              </div>
+              <div class="row-2" data-ctx="donut">
+                <div class="field"><label>Вырез <span class="val" id="valDonut"></span></label><input type="range" id="inDonut" min="0.25" max="0.82" step="0.02" /></div>
+              </div>
+              <div class="field"><label>Размер цифр <span class="val" id="valValueSize"></span></label><input type="range" id="inValueSize" min="9" max="24" /></div>
+            </div>
+
+            <div class="group" data-ctx="cartesian">
+              <div class="group-title"><span>Линия цели (Target)</span></div>
+              <label class="toggle"><span>Показать линию цели</span><input type="checkbox" id="inTargetOn" /></label>
+              <div class="row-2">
+                <div class="field"><label>Значение</label><input type="number" step="any" id="inTargetVal" /></div>
+                <div class="field"><label>Цвет</label><input type="color" id="inTargetColor" /></div>
+              </div>
+              <div class="field"><label>Подпись</label><input type="text" id="inTargetLabel" placeholder="План" /></div>
+            </div>
+
+            <div class="group">
+              <div class="group-title"><span>Отображение</span></div>
+              <div class="field" data-ctx="cartesian">
+                <label>Сетка</label>
+                <select id="inGridMode">
+                  <option value="horizontal">Горизонтальная</option>
+                  <option value="both">Полная (X + Y)</option>
+                  <option value="vertical">Вертикальная</option>
+                  <option value="none">Без сетки</option>
+                </select>
+              </div>
+              <label class="toggle" data-ctx="cartesian"><span>Пунктирная сетка</span><input type="checkbox" id="inGridDashed" /></label>
+              <label class="toggle" data-ctx="cartesian"><span>Показывать оси</span><input type="checkbox" id="inShowAxes" /></label>
+              <label class="toggle" data-ctx="areaOnly"><span>2-я серия пунктиром (без заливки)</span><input type="checkbox" id="inAreaDash2" /></label>
+              <label class="toggle" data-ctx="lines"><span>Плавные кривые</span><input type="checkbox" id="inSmooth" /></label>
+              <label class="toggle" data-ctx="lines"><span>Показывать точки</span><input type="checkbox" id="inShowDots" /></label>
+              <label class="toggle"><span>Значения на графике</span><input type="checkbox" id="inShowValues" /></label>
+              <label class="toggle"><span>Тень фигур</span><input type="checkbox" id="inShadow" /></label>
+              <label class="toggle" data-ctx="radial"><span>Проценты на круговых</span><input type="checkbox" id="inPiePercent" /></label>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== 02. ТАБЛИЦА ==================== -->
+    <section class="view" id="view-data">
+      <div class="panel-card">
+        <div class="panel-head">
+          <h2>Данные <span class="sub">CSV / Excel Ctrl+V</span></h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" id="addRowBtn">+ Строка</button>
+            <button class="btn btn-sm" id="addSeriesBtn">+ Серия</button>
+            <button class="btn btn-sm" id="sortDescBtn" title="Сортировать по убыванию">↓</button>
+            <button class="btn btn-sm" id="sortAscBtn" title="Сортировать по возрастанию">↑</button>
+            <button class="btn btn-sm" id="randomDataBtn">Случайные</button>
+            <button class="btn btn-sm" id="toggleCsvBtn">CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="csvBox" style="display:none;margin-bottom:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:#242424;">
+            <div style="font-size:11.5px;color:var(--text-2);margin-bottom:6px;font-weight:600;">Вставьте CSV / TSV из Excel или Google Sheets</div>
+            <textarea id="csvInput" rows="5" placeholder="Месяц,План,Факт&#10;Янв,40,34&#10;Фев,52,48&#10;Мар,46,60"></textarea>
+            <div style="display:flex;gap:7px;margin-top:8px;">
+              <button class="btn btn-sm btn-primary" id="applyCsvBtn">Применить CSV</button>
+              <button class="btn btn-sm" id="cancelCsvBtn">Отмена</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="dataTable"></table></div>
+          <p style="margin-top:11px;font-size:11.5px;color:var(--muted);line-height:1.45;">
+            Подсказка: можно вставить таблицу прямо из Excel/Google Sheets (<span class="kbd">Ctrl</span>+<span class="kbd">V</span> в любую ячейку). Для круговой/кольцевой диаграмм цвет каждой доли настраивается слева от названия категории.
+          </p>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head"><h2>Предпросмотр</h2><span class="sub" id="dataDimSub">1280 × 720</span></div>
+        <div class="panel-body" style="padding:0;"><div class="mini-wrap"><div class="mini-box gs-scope" id="dataMiniPreview"></div></div></div>
+      </div>
+    </section>
+
+    <!-- ==================== 03. КОД XML / HTML+CSS ==================== -->
+    <section class="view" id="view-code">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div class="seg">
+            <button id="codeTabXml" class="active">XML</button>
+            <button id="codeTabHtml">HTML + CSS</button>
+          </div>
+          <label class="inline-chk" style="font-size:11.5px;"><input type="checkbox" id="enableCustomCode" />Включить HTML+CSS</label>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;">
+          <div class="code-pane active" id="pane-xml">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap;">
+              <label class="inline-chk" style="font-size:11.5px;"><input type="checkbox" id="xmlAutoSync" checked />Автосинхронизация</label>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm" id="xmlFormatBtn">Формат</button>
+                <button class="btn btn-sm" id="xmlDownloadBtn">.xml</button>
+                <button class="btn btn-sm btn-primary" id="xmlApplyBtn">Применить</button>
+              </div>
+            </div>
+            <textarea id="xmlEditor" class="code-editor" spellcheck="false"></textarea>
+            <div id="xmlStatus" class="status-line ok">● XML синхронизирован</div>
+          </div>
+
+          <div class="code-pane" id="pane-html">
+            <div class="split-editors">
+              <div class="editor-block">
+                <div class="editor-label">
+                  <span>CSS (изолирован в .gs-scope)</span>
+                  <button class="btn btn-sm btn-ghost" id="resetCssBtn">Сбросить</button>
+                </div>
+                <div class="chips" id="cssChips">
+                  <button class="chip" data-insert=".chart-title { letter-spacing: -0.02em; }">.chart-title</button>
+                  <button class="chip" data-insert=".chart-subtitle { opacity: 0.8; }">.chart-subtitle</button>
+                  <button class="chip" data-insert=".chart-bar { opacity: 0.92; }">.chart-bar</button>
+                  <button class="chip" data-insert=".chart-line { stroke-linecap: round; }">.chart-line</button>
+                  <button class="chip" data-insert=".chart-value { font-weight: 800; }">.chart-value</button>
+                  <button class="chip" data-insert=".chart-grid { opacity: 0.55; }">.chart-grid</button>
+                  <button class="chip" data-insert=".tag-pill { }">.tag-pill</button>
+                </div>
+                <textarea id="cssEditor" class="code-editor" spellcheck="false"></textarea>
+              </div>
+              <div class="editor-block">
+                <div class="editor-label">
+                  <span>HTML ({{title}}, {{source}}, {{watermark}})</span>
+                  <div style="display:flex;gap:5px;">
+                    <button class="btn btn-sm btn-ghost" id="resetHtmlBtn">Шаблон</button>
+                    <button class="btn btn-sm btn-ghost" id="clearHtmlBtn">Очистить</button>
+                    <button class="btn btn-sm btn-primary" id="applyHtmlCssBtn">Применить</button>
+                  </div>
+                </div>
+                <textarea id="htmlEditor" class="code-editor" spellcheck="false"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head"><h2>Предпросмотр</h2><span class="sub" id="codeDimSub">1280 × 720</span></div>
+        <div class="panel-body" style="padding:0;"><div class="mini-wrap"><div class="mini-box gs-scope" id="codeMiniPreview"></div></div></div>
+      </div>
+    </section>
+
+    <!-- ==================== 04. СПРАВОЧНИК ==================== -->
+    <section class="view" id="view-docs">
+      <aside class="docs-nav">
+        <input type="search" id="docSearch" placeholder="Поиск по разделам…" />
+        <button class="docs-nav-item active" data-doc="intro"><span class="num">01</span>Быстрый старт</button>
+        <button class="docs-nav-item" data-doc="xml"><span class="num">02</span>Синтаксис XML</button>
+        <button class="docs-nav-item" data-doc="htmlcss"><span class="num">03</span>HTML + CSS</button>
+        <button class="docs-nav-item" data-doc="share"><span class="num">04</span>Черновики и ссылки</button>
+        <button class="docs-nav-item" data-doc="export"><span class="num">05</span>Экспорт и хостинг</button>
+        <button class="docs-nav-item" data-doc="keys"><span class="num">06</span>Горячие клавиши</button>
+      </aside>
+
+      <div class="docs-content">
+        <div class="docs-inner">
+          <article class="doc-section" data-doc-id="intro">
+            <span class="doc-kicker">Раздел 01</span>
+            <h1>Документация Chartify</h1>
+            <p>Автономный генератор графиков для презентаций и изображений на чистом SVG. Поддерживает 9 типов диаграмм (включая комбинированный <code>combo</code>), линию цели, форматирование чисел, автосохранение в браузере и обмен по ссылке.</p>
+            <div class="doc-steps">
+              <div class="doc-step"><span class="sn">ШАГ 1</span><strong>Настройте вид</strong><span>В «Студии» выберите тип, размер, тему и тексты. Правая панель показывает только нужные параметры.</span></div>
+              <div class="doc-step"><span class="sn">ШАГ 2</span><strong>Заполните числа</strong><span>В «Таблице» введите значения, отсортируйте или вставьте диапазон из Excel через Ctrl+V.</span></div>
+              <div class="doc-step"><span class="sn">ШАГ 3</span><strong>Выгрузите или поделитесь</strong><span>Скачайте PNG/SVG/WebP/HTML или нажмите «Ссылка» в шапке, чтобы отправить график коллеге.</span></div>
+            </div>
+          </article>
+
+          <article class="doc-section" data-doc-id="xml">
+            <span class="doc-kicker">Раздел 02</span>
+            <h2>Спецификация XML</h2>
+            <p>Весь график описывается одним XML-документом и двусторонне синхронизируется с GUI.</p>
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead><tr><th>Тег</th><th>Атрибуты</th></tr></thead>
+                <tbody>
+                  <tr><td><code>&lt;chart&gt;</code></td><td><code>type</code> (<code>area</code>, <code>bar</code>, <code>hbar</code>, <code>combo</code>, <code>line</code>, <code>donut</code>, <code>pie</code>, <code>scatter</code>, <code>radar</code>), <code>mode</code></td></tr>
+                  <tr><td><code>&lt;canvas&gt;</code></td><td><code>width</code>, <code>height</code>, <code>padding</code>, <code>radius</code>, <code>transparent</code>, <code>gradient</code>, <code>background</code>, <code>background2</code>, <code>showBorder</code>, <code>borderColor</code>, <code>borderWidth</code></td></tr>
+                  <tr><td><code>&lt;texts&gt;</code></td><td><code>&lt;title size align&gt;</code>, <code>&lt;subtitle size&gt;</code>, <code>&lt;xAxis&gt;</code>, <code>&lt;yAxis&gt;</code>, <code>&lt;footnote&gt;</code>, <code>&lt;watermark&gt;</code></td></tr>
+                  <tr><td><code>&lt;format&gt;</code></td><td><code>prefix</code>, <code>suffix</code>, <code>decimals</code>, <code>spaceSep</code></td></tr>
+                  <tr><td><code>&lt;target&gt;</code></td><td><code>enabled</code>, <code>value</code>, <code>label</code>, <code>color</code> (горизонтальная/вертикальная линия цели)</td></tr>
+                  <tr><td><code>&lt;theme&gt;</code></td><td><code>palette</code>, <code>font</code>, <code>textColor</code>, <code>mutedColor</code>, <code>gridColor</code>, <code>legendPosition</code></td></tr>
+                  <tr><td><code>&lt;style&gt;</code></td><td><code>barRadius</code>, <code>barGap</code>, <code>strokeWidth</code>, <code>smooth</code>, <code>areaDash2</code>, <code>showDots</code>, <code>dotSize</code>, <code>gridMode</code>, <code>gridDashed</code>, <code>showAxes</code>, <code>showValues</code>, <code>valueSize</code>, <code>shadow</code>, <code>donutRatio</code>, <code>piePercent</code></td></tr>
+                  <tr><td><code>&lt;data&gt;</code></td><td><code>&lt;labels&gt;&lt;label color&gt;…&lt;/label&gt;&lt;/labels&gt;</code> и <code>&lt;series name color&gt;&lt;value&gt;…&lt;/value&gt;&lt;/series&gt;</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="code-sample">
+              <div class="code-sample-head">
+                <span>Пример: комбо-график с линией цели (XML)</span>
+                <button class="btn btn-sm btn-primary" id="loadSampleXmlBtn">Загрузить в редактор</button>
+              </div>
+              <pre id="sampleXmlPre"></pre>
+            </div>
+          </article>
+
+          <article class="doc-section" data-doc-id="htmlcss">
+            <span class="doc-kicker">Раздел 03</span>
+            <h2>HTML + CSS и изоляция</h2>
+            <p>Ваши CSS-правила автоматически изолируются внутри контейнера <code>.gs-scope</code> при предпросмотре, поэтому даже общие селекторы вроде <code>svg {}</code> не сломают интерфейс самой программы. В HTML доступны плейсхолдеры <code>{{title}}</code>, <code>{{subtitle}}</code>, <code>{{source}}</code> и <code>{{watermark}}</code> (экранируются безопасно).</p>
+            <p><strong>Важно:</strong> Chrome/Safari блокируют чтение пикселей с HTML-оверлея внутри <code>&lt;foreignObject&gt;</code> при экспорте в PNG/JPEG/WebP — для сохранения графика вместе с HTML-плашкой выбирайте экспорт в <strong>SVG</strong> или <strong>HTML</strong>.</p>
+            <div class="code-sample">
+              <div class="code-sample-head">
+                <span>Рецепт: фиолетовая плашка-бейдж</span>
+                <button class="btn btn-sm btn-primary" id="loadSampleBadgeBtn">Применить рецепт</button>
+              </div>
+              <pre>.tag-pill {
+  position: absolute; top: 40px; right: 48px;
+  padding: 6px 14px; border-radius: 999px;
+  background: #6c4dff; color: #fff;
+  font-size: 12px; font-weight: 700;
+  box-shadow: 0 8px 22px rgba(108, 77, 255, 0.36);
+}</pre>
+            </div>
+          </article>
+
+          <article class="doc-section" data-doc-id="share">
+            <span class="doc-kicker">Раздел 04</span>
+            <h2>Автосохранение, черновики и ссылки</h2>
+            <p>Работа автоматически сохраняется в <code>localStorage</code> браузера. Нажмите иконку папки на левой панели, чтобы сохранить несколько именованных черновиков.</p>
+            <p>Кнопка <strong>«Ссылка»</strong> в верхней шапке упаковывает текущий график прямо в URL-адрес (<code>#chart=...</code>) — получатель увидит точно такой же график без сервера и регистрации.</p>
+          </article>
+
+          <article class="doc-section" data-doc-id="export">
+            <span class="doc-kicker">Раздел 05</span>
+            <h2>Экспорт и хостинг</h2>
+            <p>Для презентаций используйте <strong>PNG 2×–3×</strong> или векторный <strong>SVG</strong>. Для архивации проекта вместе с CSS/HTML — <strong>JSON</strong>.</p>
+            <p>Этот файл готов к публикации на <strong>GitHub + Vercel</strong> (или Cloudflare Pages) как обычный статический <code>index.html</code> — команда сборки не требуется.</p>
+          </article>
+
+          <article class="doc-section" data-doc-id="keys">
+            <span class="doc-kicker">Раздел 06</span>
+            <h2>Горячие клавиши</h2>
+            <p>Работают как в английской, так и в <strong>русской раскладке</strong>.</p>
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead><tr><th>Сочетание</th><th>Действие</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="kbd">Ctrl</span> + <span class="kbd">Z</span></td><td>Отменить действие</td></tr>
+                  <tr><td><span class="kbd">Ctrl</span> + <span class="kbd">Shift</span> + <span class="kbd">Z</span></td><td>Повторить действие</td></tr>
+                  <tr><td><span class="kbd">Ctrl</span> + <span class="kbd">E</span></td><td>Открыть окно экспорта</td></tr>
+                  <tr><td><span class="kbd">F1</span></td><td>Открыть справочник</td></tr>
+                  <tr><td><span class="kbd">Esc</span></td><td>Закрыть окно</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- НИЖНЯЯ МОБИЛЬНАЯ НАВИГАЦИЯ -->
+<nav class="mobile-nav" aria-label="Мобильная навигация">
+  <button class="m-nav-btn active" data-view="studio">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span>Студия</span>
+  </button>
+  <button class="m-nav-btn" data-view="data">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
+    <span>Таблица</span>
+  </button>
+  <button class="m-nav-btn" data-view="code">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M14 7l-4 10"/></svg>
+    <span>Код</span>
+  </button>
+  <button class="m-nav-btn" data-view="docs">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+    <span>Справка</span>
+  </button>
+</nav>
+
+<!-- МОДАЛКА ЭКСПОРТА -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal-head">
+      <span id="exportTitle">Экспорт графика</span>
+      <button class="btn btn-icon btn-ghost btn-sm" id="closeExportBtn">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="exp-preview-strip" id="expPreviewStrip"><span style="color:var(--muted);font-size:12px;">Генерация превью…</span></div>
+      <div class="fmt-grid" id="exportFormatGrid">
+        <button class="fmt-btn active" data-fmt="png"><strong>PNG</strong><span>Чёткий / альфа</span></button>
+        <button class="fmt-btn" data-fmt="jpeg"><strong>JPEG</strong><span>Компактный</span></button>
+        <button class="fmt-btn" data-fmt="webp"><strong>WebP</strong><span>Веб</span></button>
+        <button class="fmt-btn" data-fmt="svg"><strong>SVG</strong><span>Вектор</span></button>
+        <button class="fmt-btn" data-fmt="html"><strong>HTML</strong><span>Виджет</span></button>
+        <button class="fmt-btn" data-fmt="xml"><strong>XML</strong><span>Конфиг</span></button>
+        <button class="fmt-btn" data-fmt="json"><strong>JSON</strong><span>Проект</span></button>
+        <button class="fmt-btn" data-fmt="csv"><strong>CSV</strong><span>Таблица</span></button>
+      </div>
+      <div id="rasterOptions">
+        <div class="row-2">
+          <div class="field">
+            <label>Масштаб / DPI</label>
+            <select id="expScale">
+              <option value="1">1× (стандарт)</option>
+              <option value="2" selected>2× (презентация)</option>
+              <option value="3">3× (высокое)</option>
+              <option value="4">4× (печать)</option>
+            </select>
+          </div>
+          <div class="field" id="expQualityWrap" style="display:none;">
+            <label>Качество <span class="val" id="expQualityVal">92%</span></label>
+            <input type="range" id="expQuality" min="0.4" max="1" step="0.02" value="0.92" />
+          </div>
+        </div>
+        <label class="toggle" id="expTranspWrap"><span>Прозрачный фон</span><input type="checkbox" id="expTransparent" /></label>
+      </div>
+      <label class="toggle"><span>Включать HTML-оверлей</span><input type="checkbox" id="expIncludeHtml" /></label>
+      <div class="field"><label>Имя файла</label><input type="text" id="expFilename" value="chartify-export" /></div>
+      <div class="exp-summary">
+        <span>Размер: <b id="expSummaryDims">2560 × 1440 px</b></span>
+        <span>Вес: <b id="expSummarySize">—</b></span>
+        <span>Формат: <b id="expSummaryFmt">PNG</b></span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="copySvgBtn">Копировать SVG</button>
+      <button class="btn" id="copyImgBtn">Копировать PNG</button>
+      <button class="btn btn-primary" id="downloadExportBtn">Скачать</button>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛКА ЧЕРНОВИКОВ -->
+<div class="modal-backdrop" id="draftsModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="draftsTitle">
+    <div class="modal-head">
+      <span id="draftsTitle">Сохранённые черновики</span>
+      <button class="btn btn-icon btn-ghost btn-sm" id="closeDraftsBtn">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <input type="text" id="draftNameInput" placeholder="Название черновика…" />
+        <button class="btn btn-primary" id="saveDraftBtn">Сохранить</button>
+      </div>
+      <div id="draftsList"></div>
+    </div>
+  </div>
+</div>
+
+<div id="chartTooltip"></div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'chartify_autosave_v2';
+  const DRAFTS_KEY  = 'chartify_drafts_v1';
+
+  /* ==================== ПАЛИТРЫ И ТИПЫ ==================== */
+  const PALETTES = {
+    teamify: { name: 'Графит',   colors: ['#6c4dff', '#d4d4d8', '#66c3e6', '#f8cf52', '#26c485', '#ef5350'] },
+    lightp:  { name: 'Контраст', colors: ['#6c4dff', '#52525b', '#0ea5e9', '#eab308', '#10b981', '#ef5350'] },
+    status:  { name: 'Статус',   colors: ['#66c3e6', '#f8cf52', '#ef5350', '#26c485', '#6c4dff', '#a944d6'] },
+    ocean:   { name: 'Небо',     colors: ['#38bdf8', '#6c4dff', '#26c485', '#a78bfa', '#f8cf52', '#f472b6'] },
+    mint:    { name: 'Мята',     colors: ['#26c485', '#66c3e6', '#f8cf52', '#6c4dff', '#a944d6', '#fb923c'] },
+    mono:    { name: 'Моно',     colors: ['#f5f5f5', '#a3a3a3', '#737373', '#525252', '#d4d4d4', '#404040'] },
+  };
+
+  const CHART_TYPES = [
+    { id: 'area',    label: 'Область',  sub: 'динамика',     svg: '<path d="M3 19L8 12l5 3 8-8v12z" fill="currentColor" opacity=".3"/><path d="M3 19L8 12l5 3 8-8" fill="none" stroke="currentColor" stroke-width="2.2"/>' },
+    { id: 'bar',     label: 'Столбцы',  sub: 'сравнение',    svg: '<path d="M3 20h18M6 20v-7h3v7M11 20V5h3v15M16 20v-10h3v10" fill="currentColor" opacity=".88"/>' },
+    { id: 'combo',   label: 'Комбо',    sub: 'столб.+линия', svg: '<path d="M3 20h18M6 20v-6h3v6M11 20v-10h3v10M16 20v-8h3v8" fill="currentColor" opacity=".6"/><path d="M5 13l7-6 7 4" fill="none" stroke="currentColor" stroke-width="2.2"/>' },
+    { id: 'hbar',    label: 'Полосы',   sub: 'рейтинг',      svg: '<path d="M4 3v18M4 6h10v3H4M4 11h16v3H4M4 16h7v3H4" fill="currentColor" opacity=".88"/>' },
+    { id: 'line',    label: 'Линия',    sub: 'тренд',        svg: '<path d="M3 19h18M4 15l5-5 4 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2"/>' },
+    { id: 'donut',   label: 'Кольцо',   sub: 'доли',         svg: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="30 18"/>' },
+    { id: 'pie',     label: 'Круг',     sub: 'сектора',      svg: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12V4m0 8l6.9 4" stroke="currentColor" stroke-width="2"/>' },
+    { id: 'scatter', label: 'Точки',    sub: 'разброс',      svg: '<path d="M3 20h18M3 4v16" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="14" r="2.2" fill="currentColor"/><circle cx="12.5" cy="9" r="2.2" fill="currentColor"/><circle cx="17" cy="11" r="2.2" fill="currentColor"/>' },
+    { id: 'radar',   label: 'Радар',    sub: 'профиль',      svg: '<polygon points="12,3 20,9 17,19 7,19 4,9" fill="none" stroke="currentColor" stroke-width="1.6"/><polygon points="12,7 16.5,10.5 14.5,16 9.5,16 7.5,10.5" fill="currentColor" opacity=".32" stroke="currentColor" stroke-width="1.5"/>' },
+  ];
+
+  const DEFAULT_CSS = `.chart-title {
+  letter-spacing: -0.02em;
+}
+.tag-pill {
+  position: absolute;
+  top: 40px;
+  right: 48px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #6c4dff;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 22px rgba(108, 77, 255, 0.36);
+}`;
+
+  const DEFAULT_HTML = `<div class="tag-pill">2026 Отчёт</div>`;
+
+  const SAMPLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<chart type="combo" mode="presentation">
+  <canvas width="1280" height="720" padding="58" radius="16" transparent="false" gradient="false" background="#2c2c2c" background2="#242424" showBorder="true" borderColor="#404040" borderWidth="1" />
+  <texts>
+    <title size="32" align="left">Выручка и конверсия по кварталам</title>
+    <subtitle size="16">Столбцы — объём продаж, линия — выполнение плана</subtitle>
+    <xAxis></xAxis>
+    <yAxis></yAxis>
+    <footnote>Источник: внутренний дашборд</footnote>
+    <watermark>Chartify</watermark>
+  </texts>
+  <format prefix="" suffix=" млн" decimals="0" spaceSep="true" />
+  <target enabled="true" value="65" label="План" color="#f8cf52" />
+  <theme palette="status" font="'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" textColor="#f5f5f5" mutedColor="#9a9a9a" gridColor="#3b3b3b" legendPosition="top" />
+  <style barRadius="8" barGap="0.32" strokeWidth="3.5" smooth="true" areaDash2="false" showDots="true" dotSize="5" gridMode="horizontal" gridDashed="true" showAxes="false" showValues="true" valueSize="13" shadow="false" donutRatio="0.56" piePercent="true" />
+  <data>
+    <labels>
+      <label>Q1</label><label>Q2</label><label>Q3</label><label>Q4</label>
+    </labels>
+    <series name="Выручка" color="#6c4dff">
+      <value>48</value><value>62</value><value>74</value><value>92</value>
+    </series>
+    <series name="Прогноз" color="#26c485">
+      <value>52</value><value>60</value><value>69</value><value>85</value>
+    </series>
+  </data>
+</chart>`;
+
+  function createDefaultState() {
+    return {
+      type: 'area',
+      mode: 'presentation',
+      canvas: {
+        width: 1280, height: 720, padding: 58, radius: 16,
+        transparent: false, gradient: false,
+        background: '#2c2c2c', background2: '#242424',
+        showBorder: true, borderColor: '#404040', borderWidth: 1,
+      },
+      texts: {
+        title: 'Общая динамика показателей',
+        subtitle: 'Сравнение выполнения и плана по месяцам за 2026 год',
+        titleSize: 32, subtitleSize: 16, titleAlign: 'left',
+        xAxis: '', yAxis: '',
+        footnote: 'Источник: сводный отчёт Chartify',
+        watermark: 'Chartify',
+      },
+      format: { prefix: '', suffix: '', decimals: 0, spaceSep: true },
+      target: { enabled: false, value: 60, label: 'Цель', color: '#f8cf52' },
+      theme: {
+        palette: 'teamify',
+        font: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+        textColor: '#f5f5f5', mutedColor: '#9a9a9a', gridColor: '#3b3b3b',
+        legendPosition: 'top',
+      },
+      style: {
+        barRadius: 8, barGap: 0.28, strokeWidth: 3.5, smooth: true, areaDash2: true,
+        showDots: true, dotSize: 5, gridMode: 'horizontal', gridDashed: false,
+        showAxes: false, showValues: false, valueSize: 13, shadow: false,
+        donutRatio: 0.56, piePercent: true,
+      },
+      data: {
+        labels: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг'],
+        sliceColors: [],
+        series: [
+          { name: 'Выполнено', color: '#6c4dff', values: [30, 49, 34, 68, 54, 70, 62, 86] },
+          { name: 'План',      color: '#d4d4d8', values: [44, 40, 49, 43, 59, 55, 68, 65] },
+        ],
+      },
+    };
+  }
+
+  let state = createDefaultState();
+  let customCodeEnabled = false;
+  let customCss = DEFAULT_CSS;
+  let customHtml = DEFAULT_HTML;
+  let exportFormat = 'png';
+  let zoomMode = 'fit';
+  let currentScale = 0.6;
+  let history = [];
+  let historyIdx = -1;
+  let suppressHistory = false;
+  let histTimer = null;
+  let saveTimer = null;
+  let xmlTimer = null;
+  let expTimer = null;
+  let activeView = 'studio';
+  let tooltipPinned = false;
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+  /* ==================== УТИЛИТЫ И БЕЗОПАСНОСТЬ ==================== */
+  const escXml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const escHtml = escXml;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const parseBool = (v, fb) => (v === null || v === undefined || v === '') ? fb : (v === 'true' || v === '1');
+  const parseNum = (v, fb, min = -Infinity, max = Infinity) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb; };
+  const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+  const ratioLabel = (w, h) => { const g = gcd(Math.round(w), Math.round(h)), rw = Math.round(w / g), rh = Math.round(h / g); return (rw <= 25 && rh <= 25) ? `${rw}:${rh}` : (w / h).toFixed(2); };
+
+  function normalizeHex(val, fallback = '#6c4dff') {
+    if (!val) return fallback;
+    const s = String(val).trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+    return fallback;
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '—';
+    if (bytes < 1024) return bytes + ' Б';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' КБ';
+    return (bytes / 1048576).toFixed(2) + ' МБ';
+  }
+
+  function formatVal(v, opts = {}) {
+    if (!Number.isFinite(v)) return '0';
+    const f = state.format || { prefix: '', suffix: '', decimals: 0, spaceSep: true };
+    const useShort = opts.short && Math.abs(v) >= 100000;
+    let body;
+    if (useShort) {
+      body = Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : (v / 1e3).toFixed(0) + 'k';
+    } else {
+      const dec = Math.max(0, Math.min(3, parseInt(f.decimals, 10) || 0));
+      const fixed = Number.isInteger(v) && dec === 0 ? String(v) : v.toFixed(dec);
+      if (f.spaceSep) {
+        const parts = fixed.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        body = parts.join('.');
+      } else body = fixed;
+    }
+    return opts.bare ? body : `${f.prefix || ''}${body}${f.suffix || ''}`;
+  }
+
+  function scopeCss(css, scope = '.gs-scope') {
+    if (!css || !css.trim()) return '';
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    return clean.replace(/([^{}]+)\{/g, (m, selRaw) => {
+      const sel = selRaw.trim();
+      if (!sel || sel.startsWith('@') || sel.startsWith('from') || sel.startsWith('to') || /^\d+%$/.test(sel)) return m;
+      const scoped = sel.split(',').map(part => {
+        const p = part.trim();
+        if (!p) return p;
+        if (p.includes(scope)) return p;
+        if (/^(html|body|:root)$/i.test(p)) return scope;
+        return `${scope} ${p}`;
+      }).join(', ');
+      return `${scoped} {`;
+    });
+  }
+
+  function toXhtmlFragment(html) {
+    return html
+      .replace(/<br\s*>/gi, '<br/>')
+      .replace(/<hr\s*>/gi, '<hr/>')
+      .replace(/<img([^>]*?)(?<!\/)>/gi, '<img$1/>');
+  }
+
+  function wrapLines(text, maxChars) {
+    const str = String(text ?? '').trim();
+    if (!str) return [];
+    if (str.length <= maxChars) return [str];
+    const words = str.split(/\s+/);
+    const lines = []; let cur = '';
+    for (const w of words) {
+      if ((cur + ' ' + w).trim().length <= maxChars) cur = (cur + ' ' + w).trim();
+      else { if (cur) lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, 3);
+  }
+
+  function toast(msg, kind = 'ok') {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.textContent = msg;
+    $('#toastWrap').appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .2s'; }, 2300);
+    setTimeout(() => el.remove(), 2550);
+  }
+
+  function niceScale(rawMin, rawMax, ticks = 5) {
+    let min = rawMin, max = rawMax;
+    if (min === max) { min = Math.min(0, min - 1); max += 1; }
+    const rough = (max - min) / ticks;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough || 1)));
+    const norm = rough / mag;
+    const nice = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+    const step = nice * mag;
+    const niceMin = Math.floor(min / step) * step;
+    const niceMax = Math.ceil(max / step) * step;
+    const out = [];
+    for (let v = niceMin; v <= niceMax + step * 0.001; v += step) out.push(Math.abs(v) < 1e-10 ? 0 : +v.toFixed(6));
+    return { min: niceMin, max: niceMax, step, ticks: out };
+  }
+
+  function mergeLoadedState(raw) {
+    const def = createDefaultState();
+    return {
+      ...def, ...raw,
+      canvas: { ...def.canvas, ...(raw.canvas || {}) },
+      texts:  { ...def.texts,  ...(raw.texts  || {}) },
+      format: { ...def.format, ...(raw.format || {}) },
+      target: { ...def.target, ...(raw.target || {}) },
+      theme:  { ...def.theme,  ...(raw.theme  || {}) },
+      style:  { ...def.style,  ...(raw.style  || {}) },
+      data:   {
+        labels: Array.isArray(raw.data?.labels) && raw.data.labels.length ? raw.data.labels : def.data.labels,
+        sliceColors: Array.isArray(raw.data?.sliceColors) ? raw.data.sliceColors : [],
+        series: Array.isArray(raw.data?.series) && raw.data.series.length ? raw.data.series : def.data.series,
+      },
+    };
+  }
+
+  /* ==================== АВТОСОХРАНЕНИЕ, ЧЕРНОВИКИ, ССЫЛКА ==================== */
+  function saveAutosaveNow() {
+    try {
+      const payload = { version: 5, state, customCodeEnabled, customCss, customHtml };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      $('#saveBadge').innerHTML = '<span class="dot"></span>Сохранено';
+    } catch { /* ignore */ }
+  }
+  function scheduleAutosave() {
+    $('#saveBadge').innerHTML = '<span class="dot" style="background:var(--yellow)"></span>Сохранение…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveAutosaveNow, 380);
+  }
+
+  function encodeBase64Url(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decodeBase64Url(b64) {
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function loadInitialPayload() {
+    if (location.hash.startsWith('#chart=')) {
+      try {
+        const parsed = JSON.parse(decodeBase64Url(location.hash.slice(7)));
+        if (parsed && parsed.state) {
+          state = mergeLoadedState(parsed.state);
+          if (typeof parsed.customCss === 'string') customCss = parsed.customCss;
+          if (typeof parsed.customHtml === 'string') customHtml = parsed.customHtml;
+          if (typeof parsed.customCodeEnabled === 'boolean') customCodeEnabled = parsed.customCodeEnabled;
+          window.history.replaceState(null, '', location.pathname + location.search);
+          setTimeout(() => toast('График загружен по ссылке'), 150);
+          return;
+        }
+      } catch { /* fallback */ }
+    }
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.state) {
+          state = mergeLoadedState(p.state);
+          if (typeof p.customCss === 'string') customCss = p.customCss;
+          if (typeof p.customHtml === 'string') customHtml = p.customHtml;
+          if (typeof p.customCodeEnabled === 'boolean') customCodeEnabled = p.customCodeEnabled;
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  function getDrafts() {
+    try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]') || []; } catch { return []; }
+  }
+  function setDrafts(list) {
+    try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(list)); } catch { toast('Не удалось сохранить в браузер', 'err'); }
+  }
+  function renderDraftsList() {
+    const list = getDrafts();
+    if (!list.length) { $('#draftsList').innerHTML = '<p style="color:var(--muted);font-size:12.5px;">Пока нет сохранённых черновиков.</p>'; return; }
+    $('#draftsList').innerHTML = list.map((d, i) => `
+      <div class="draft-item">
+        <div><strong>${escHtml(d.name)}</strong><span>${escHtml(d.date)} · ${escHtml(d.type)} · ${d.state.canvas.width}×${d.state.canvas.height}</span></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-primary" data-load-draft="${i}">Открыть</button>
+          <button class="btn btn-sm btn-danger" data-del-draft="${i}">✕</button>
+        </div>
+      </div>`).join('');
+  }
+
+  /* ==================== ИСТОРИЯ UNDO / REDO ==================== */
+  function commitHistory() {
+    if (suppressHistory) return;
+    const snap = JSON.stringify(state);
+    if (history[historyIdx] === snap) return;
+    history = history.slice(0, historyIdx + 1);
+    history.push(snap);
+    if (history.length > 50) history.shift();
+    historyIdx = history.length - 1;
+    $('#undoBtn').disabled = historyIdx <= 0;
+    $('#redoBtn').disabled = historyIdx >= history.length - 1;
+  }
+  function pushHistoryDebounced() { clearTimeout(histTimer); histTimer = setTimeout(commitHistory, 320); }
+  function undo() {
+    if (historyIdx <= 0) return;
+    historyIdx--; suppressHistory = true;
+    state = mergeLoadedState(JSON.parse(history[historyIdx]));
+    syncAll({ fromHistory: true });
+    suppressHistory = false;
+    $('#undoBtn').disabled = historyIdx <= 0;
+    $('#redoBtn').disabled = historyIdx >= history.length - 1;
+    scheduleAutosave(); toast('Отменено');
+  }
+  function redo() {
+    if (historyIdx >= history.length - 1) return;
+    historyIdx++; suppressHistory = true;
+    state = mergeLoadedState(JSON.parse(history[historyIdx]));
+    syncAll({ fromHistory: true });
+    suppressHistory = false;
+    $('#undoBtn').disabled = historyIdx <= 0;
+    $('#redoBtn').disabled = historyIdx >= history.length - 1;
+    scheduleAutosave(); toast('Повторено');
+  }
+
+  /* ==================== XML ==================== */
+  function stateToXml(s) {
+    const sc = s.data.sliceColors || [];
+    const labelsXml = s.data.labels.map((l, i) => `      <label${sc[i] ? ` color="${escXml(sc[i])}"` : ''}>${escXml(l)}</label>`).join('\n');
+    const seriesXml = s.data.series.map(ser =>
+      `    <series name="${escXml(ser.name)}" color="${escXml(ser.color)}">\n${ser.values.map(v => `      <value>${Number.isFinite(v) ? v : 0}</value>`).join('\n')}\n    </series>`
+    ).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<chart type="${escXml(s.type)}" mode="${escXml(s.mode)}">
+  <canvas width="${s.canvas.width}" height="${s.canvas.height}" padding="${s.canvas.padding}" radius="${s.canvas.radius}" transparent="${s.canvas.transparent}" gradient="${s.canvas.gradient}" background="${escXml(s.canvas.background)}" background2="${escXml(s.canvas.background2)}" showBorder="${s.canvas.showBorder}" borderColor="${escXml(s.canvas.borderColor)}" borderWidth="${s.canvas.borderWidth}" />
+  <texts>
+    <title size="${s.texts.titleSize}" align="${escXml(s.texts.titleAlign)}">${escXml(s.texts.title)}</title>
+    <subtitle size="${s.texts.subtitleSize}">${escXml(s.texts.subtitle)}</subtitle>
+    <xAxis>${escXml(s.texts.xAxis)}</xAxis>
+    <yAxis>${escXml(s.texts.yAxis)}</yAxis>
+    <footnote>${escXml(s.texts.footnote)}</footnote>
+    <watermark>${escXml(s.texts.watermark)}</watermark>
+  </texts>
+  <format prefix="${escXml(s.format.prefix)}" suffix="${escXml(s.format.suffix)}" decimals="${s.format.decimals}" spaceSep="${s.format.spaceSep}" />
+  <target enabled="${s.target.enabled}" value="${s.target.value}" label="${escXml(s.target.label)}" color="${escXml(s.target.color)}" />
+  <theme palette="${escXml(s.theme.palette)}" font="${escXml(s.theme.font)}" textColor="${escXml(s.theme.textColor)}" mutedColor="${escXml(s.theme.mutedColor)}" gridColor="${escXml(s.theme.gridColor)}" legendPosition="${escXml(s.theme.legendPosition)}" />
+  <style barRadius="${s.style.barRadius}" barGap="${s.style.barGap}" strokeWidth="${s.style.strokeWidth}" smooth="${s.style.smooth}" areaDash2="${s.style.areaDash2}" showDots="${s.style.showDots}" dotSize="${s.style.dotSize}" gridMode="${escXml(s.style.gridMode)}" gridDashed="${s.style.gridDashed}" showAxes="${s.style.showAxes}" showValues="${s.style.showValues}" valueSize="${s.style.valueSize}" shadow="${s.style.shadow}" donutRatio="${s.style.donutRatio}" piePercent="${s.style.piePercent}" />
+  <data>
+    <labels>
+${labelsXml}
+    </labels>
+${seriesXml}
+  </data>
+</chart>`;
+  }
+
+  function xmlToState(xmlText) {
+    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    const err = doc.querySelector('parsererror');
+    if (err) throw new Error(err.textContent.replace(/\s+/g, ' ').trim().slice(0, 140));
+    const root = doc.documentElement;
+    if (!root || root.tagName !== 'chart') throw new Error('Корневой тег должен быть <chart>');
+    const next = clone(state);
+    if (CHART_TYPES.some(t => t.id === root.getAttribute('type'))) next.type = root.getAttribute('type');
+    if (['image', 'presentation'].includes(root.getAttribute('mode'))) next.mode = root.getAttribute('mode');
+
+    const c = root.querySelector('canvas');
+    if (c) {
+      next.canvas.width = Math.round(parseNum(c.getAttribute('width'), next.canvas.width, 320, 4096));
+      next.canvas.height = Math.round(parseNum(c.getAttribute('height'), next.canvas.height, 240, 4096));
+      next.canvas.padding = parseNum(c.getAttribute('padding'), next.canvas.padding, 16, 200);
+      next.canvas.radius = parseNum(c.getAttribute('radius'), next.canvas.radius, 0, 120);
+      next.canvas.transparent = parseBool(c.getAttribute('transparent'), next.canvas.transparent);
+      next.canvas.gradient = parseBool(c.getAttribute('gradient'), next.canvas.gradient);
+      if (c.getAttribute('background')) next.canvas.background = normalizeHex(c.getAttribute('background'), next.canvas.background);
+      if (c.getAttribute('background2')) next.canvas.background2 = normalizeHex(c.getAttribute('background2'), next.canvas.background2);
+      next.canvas.showBorder = parseBool(c.getAttribute('showBorder'), next.canvas.showBorder);
+      if (c.getAttribute('borderColor')) next.canvas.borderColor = normalizeHex(c.getAttribute('borderColor'), next.canvas.borderColor);
+      next.canvas.borderWidth = parseNum(c.getAttribute('borderWidth'), next.canvas.borderWidth, 0, 24);
+    }
+    const tx = root.querySelector('texts');
+    if (tx) {
+      const ttl = tx.querySelector('title');
+      if (ttl) { next.texts.title = ttl.textContent; next.texts.titleSize = parseNum(ttl.getAttribute('size'), next.texts.titleSize, 10, 96); if (['left', 'center', 'right'].includes(ttl.getAttribute('align'))) next.texts.titleAlign = ttl.getAttribute('align'); }
+      const sub = tx.querySelector('subtitle');
+      if (sub) { next.texts.subtitle = sub.textContent; next.texts.subtitleSize = parseNum(sub.getAttribute('size'), next.texts.subtitleSize, 8, 56); }
+      ['xAxis', 'yAxis', 'footnote', 'watermark'].forEach(tag => { const el = tx.querySelector(tag); if (el) next.texts[tag] = el.textContent; });
+    }
+    const fm = root.querySelector('format');
+    if (fm) {
+      next.format.prefix = fm.getAttribute('prefix') ?? next.format.prefix;
+      next.format.suffix = fm.getAttribute('suffix') ?? next.format.suffix;
+      next.format.decimals = Math.round(parseNum(fm.getAttribute('decimals'), next.format.decimals, 0, 3));
+      next.format.spaceSep = parseBool(fm.getAttribute('spaceSep'), next.format.spaceSep);
+    }
+    const tg = root.querySelector('target');
+    if (tg) {
+      next.target.enabled = parseBool(tg.getAttribute('enabled'), next.target.enabled);
+      next.target.value = parseNum(tg.getAttribute('value'), next.target.value);
+      if (tg.getAttribute('label') !== null) next.target.label = tg.getAttribute('label');
+      if (tg.getAttribute('color')) next.target.color = normalizeHex(tg.getAttribute('color'), next.target.color);
+    }
+    const th = root.querySelector('theme');
+    if (th) {
+      if (PALETTES[th.getAttribute('palette')]) next.theme.palette = th.getAttribute('palette');
+      if (th.getAttribute('font')) next.theme.font = th.getAttribute('font');
+      if (th.getAttribute('textColor')) next.theme.textColor = normalizeHex(th.getAttribute('textColor'), next.theme.textColor);
+      if (th.getAttribute('mutedColor')) next.theme.mutedColor = normalizeHex(th.getAttribute('mutedColor'), next.theme.mutedColor);
+      if (th.getAttribute('gridColor')) next.theme.gridColor = normalizeHex(th.getAttribute('gridColor'), next.theme.gridColor);
+      if (['top', 'bottom', 'right', 'none'].includes(th.getAttribute('legendPosition'))) next.theme.legendPosition = th.getAttribute('legendPosition');
+    }
+    const st = root.querySelector('style');
+    if (st) {
+      next.style.barRadius = parseNum(st.getAttribute('barRadius'), next.style.barRadius, 0, 40);
+      next.style.barGap = parseNum(st.getAttribute('barGap'), next.style.barGap, 0.02, 0.8);
+      next.style.strokeWidth = parseNum(st.getAttribute('strokeWidth'), next.style.strokeWidth, 0.5, 16);
+      next.style.smooth = parseBool(st.getAttribute('smooth'), next.style.smooth);
+      next.style.areaDash2 = parseBool(st.getAttribute('areaDash2'), next.style.areaDash2);
+      next.style.showDots = parseBool(st.getAttribute('showDots'), next.style.showDots);
+      next.style.dotSize = parseNum(st.getAttribute('dotSize'), next.style.dotSize, 1, 20);
+      if (['horizontal', 'vertical', 'both', 'none'].includes(st.getAttribute('gridMode'))) next.style.gridMode = st.getAttribute('gridMode');
+      next.style.gridDashed = parseBool(st.getAttribute('gridDashed'), next.style.gridDashed);
+      next.style.showAxes = parseBool(st.getAttribute('showAxes'), next.style.showAxes);
+      next.style.showValues = parseBool(st.getAttribute('showValues'), next.style.showValues);
+      next.style.valueSize = parseNum(st.getAttribute('valueSize'), next.style.valueSize, 8, 32);
+      next.style.shadow = parseBool(st.getAttribute('shadow'), next.style.shadow);
+      next.style.donutRatio = parseNum(st.getAttribute('donutRatio'), next.style.donutRatio, 0.15, 0.9);
+      next.style.piePercent = parseBool(st.getAttribute('piePercent'), next.style.piePercent);
+    }
+    const dt = root.querySelector('data');
+    if (dt) {
+      const lblEls = Array.from(dt.querySelectorAll('labels > label'));
+      const pal = PALETTES[next.theme.palette]?.colors || PALETTES.teamify.colors;
+      const lbls = lblEls.map(el => el.textContent);
+      const slColors = lblEls.map(el => el.getAttribute('color') ? normalizeHex(el.getAttribute('color'), '') : '');
+      const sers = Array.from(dt.querySelectorAll('series')).map((el, i) => ({
+        name: el.getAttribute('name') || `Серия ${i + 1}`,
+        color: normalizeHex(el.getAttribute('color'), pal[i % pal.length]),
+        values: Array.from(el.querySelectorAll('value')).map(v => parseNum(v.textContent, 0)),
+      }));
+      if (lbls.length && sers.length) {
+        next.data.labels = lbls;
+        next.data.sliceColors = slColors;
+        next.data.series = sers.map(s => ({ ...s, values: lbls.map((_, i) => (Number.isFinite(s.values[i]) ? s.values[i] : 0)) }));
+      }
+    }
+    return next;
+  }
+
+  /* ==================== ГЕНЕРАТОР SVG ==================== */
+  function smoothPath(pts) {
+    if (pts.length < 2) return pts.length ? `M ${pts[0][0]} ${pts[0][1]}` : '';
+    if (pts.length === 2) return `M ${pts[0][0]} ${pts[0][1]} L ${pts[1][0]} ${pts[1][1]}`;
+    let d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+    const t = 0.22;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      d += ` C ${(p1[0] + (p2[0] - p0[0]) * t).toFixed(2)} ${(p1[1] + (p2[1] - p0[1]) * t).toFixed(2)}, ${(p2[0] - (p3[0] - p1[0]) * t).toFixed(2)} ${(p2[1] - (p3[1] - p1[1]) * t).toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+    }
+    return d;
+  }
+  const linearPath = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'} ${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(' ');
+
+  function roundedBarPath(x, y, w, h, r, dir = 'up') {
+    r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+    if (r === 0) return `M${x},${y}h${w}v${h}h${-w}Z`;
+    if (dir === 'up') return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+    if (dir === 'down') return `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`;
+    if (dir === 'right') return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+    return `M${x + w},${y}H${x + r}Q${x},${y} ${x},${y + r}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w}Z`;
+  }
+
+  function arcPath(cx, cy, rOuter, rInner, startA, endA) {
+    const sweep = endA - startA;
+    if (sweep >= Math.PI * 2 - 0.0001) {
+      const mid = startA + Math.PI;
+      return arcPath(cx, cy, rOuter, rInner, startA, mid) + ' ' + arcPath(cx, cy, rOuter, rInner, mid, endA - 0.0002);
+    }
+    const large = sweep > Math.PI ? 1 : 0;
+    const x1 = cx + rOuter * Math.cos(startA), y1 = cy + rOuter * Math.sin(startA);
+    const x2 = cx + rOuter * Math.cos(endA),   y2 = cy + rOuter * Math.sin(endA);
+    if (rInner <= 0.5) return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${rOuter} ${rOuter} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+    const x3 = cx + rInner * Math.cos(endA),   y3 = cy + rInner * Math.sin(endA);
+    const x4 = cx + rInner * Math.cos(startA), y4 = cy + rInner * Math.sin(startA);
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${rOuter} ${rOuter} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${x3.toFixed(2)} ${y3.toFixed(2)} A ${rInner} ${rInner} 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z`;
+  }
+
+  function getSliceColor(s, idx) {
+    const pal = PALETTES[s.theme.palette]?.colors || PALETTES.teamify.colors;
+    return s.data.sliceColors?.[idx] || pal[idx % pal.length];
+  }
+
+  function buildChartSvg(s, opts = {}) {
+    const pfx = opts.idPrefix || 'cf';
+    const W = s.canvas.width, H = s.canvas.height, pad = s.canvas.padding;
+    const isTransp = opts.forceTransparent ?? s.canvas.transparent;
+    const filterAttr = s.style.shadow ? ` filter="url(#${pfx}_sh)"` : '';
+    const dashAttr = s.style.gridDashed ? ' stroke-dasharray="5 5"' : '';
+    const pal = PALETTES[s.theme.palette]?.colors || PALETTES.teamify.colors;
+    const labels = s.data.labels.length ? s.data.labels : ['A'];
+    const series = s.data.series.length ? s.data.series : [{ name: 'Серия', color: pal[0], values: [1] }];
+    const isRadial = s.type === 'pie' || s.type === 'donut';
+    const innerW = Math.max(120, W - pad * 2);
+
+    let defs = `<filter id="${pfx}_sh" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.28"/></filter>`;
+    if (s.canvas.gradient && !isTransp) {
+      defs += `<linearGradient id="${pfx}_bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${escXml(s.canvas.background)}"/><stop offset="100%" stop-color="${escXml(s.canvas.background2)}"/></linearGradient>`;
+    }
+    series.forEach((ser, si) => {
+      const topOp = s.style.areaDash2 ? (si === 0 ? 0.34 : 0.08) : Math.max(0.14, 0.30 - si * 0.05);
+      defs += `<linearGradient id="${pfx}_ar_${si}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${escXml(ser.color)}" stop-opacity="${topOp}"/><stop offset="100%" stop-color="${escXml(ser.color)}" stop-opacity="0.01"/></linearGradient>`;
+    });
+
+    const safeCss = customCss.replace(/\]\]>/g, ']]&gt;');
+    const embeddedStyle = opts.embedCss && customCodeEnabled && safeCss.trim() ? `<style><![CDATA[\n${safeCss}\n]]></style>` : '';
+    const bw = s.canvas.showBorder ? s.canvas.borderWidth : 0;
+    const bgFill = isTransp ? 'none' : (s.canvas.gradient ? `url(#${pfx}_bg)` : s.canvas.background);
+    const bgRect = `<rect class="chart-bg" x="${bw / 2}" y="${bw / 2}" width="${W - bw}" height="${H - bw}" rx="${s.canvas.radius}" fill="${escXml(bgFill)}"${s.canvas.showBorder && bw > 0 ? ` stroke="${escXml(s.canvas.borderColor)}" stroke-width="${bw}"` : ''}/>`;
+
+    let cursorTop = pad;
+    const anchor = { left: 'start', center: 'middle', right: 'end' }[s.texts.titleAlign] || 'start';
+    const titleX = s.texts.titleAlign === 'center' ? W / 2 : (s.texts.titleAlign === 'right' ? W - pad : pad);
+    let headerSvg = '';
+
+    const titleLines = wrapLines(s.texts.title, Math.max(16, Math.floor(innerW / (s.texts.titleSize * 0.56))));
+    titleLines.forEach(line => {
+      headerSvg += `<text class="chart-title" x="${titleX}" y="${(cursorTop + s.texts.titleSize * 0.85).toFixed(1)}" text-anchor="${anchor}" font-size="${s.texts.titleSize}" font-weight="700" fill="${escXml(s.theme.textColor)}">${escXml(line)}</text>`;
+      cursorTop += s.texts.titleSize * 1.18;
+    });
+    const subLines = wrapLines(s.texts.subtitle, Math.max(22, Math.floor(innerW / (s.texts.subtitleSize * 0.54))));
+    subLines.forEach(line => {
+      headerSvg += `<text class="chart-subtitle" x="${titleX}" y="${(cursorTop + s.texts.subtitleSize * 0.92).toFixed(1)}" text-anchor="${anchor}" font-size="${s.texts.subtitleSize}" fill="${escXml(s.theme.mutedColor)}">${escXml(line)}</text>`;
+      cursorTop += s.texts.subtitleSize * 1.38;
+    });
+    if (headerSvg) cursorTop += 14;
+
+    let footerH = 0, footerSvg = '';
+    if (s.texts.footnote.trim() || s.texts.watermark.trim()) {
+      footerH = 26;
+      const fy = H - pad + 6;
+      if (s.texts.footnote.trim()) footerSvg += `<text class="chart-footnote" x="${pad}" y="${fy}" text-anchor="start" font-size="12" fill="${escXml(s.theme.mutedColor)}">${escXml(s.texts.footnote)}</text>`;
+      if (s.texts.watermark.trim()) footerSvg += `<text class="chart-watermark" x="${W - pad}" y="${fy}" text-anchor="end" font-size="12" font-weight="600" opacity="0.7" fill="${escXml(s.theme.mutedColor)}">${escXml(s.texts.watermark)}</text>`;
+    }
+
+    const legendItems = isRadial ? labels.map((l, i) => ({ label: l, color: getSliceColor(s, i) })) : series.map(ser => ({ label: ser.name, color: ser.color }));
+    let legendSvg = '', plotRightReserve = 0, plotBottomReserve = footerH;
+    const legFont = 13;
+
+    const layoutLegendRows = (items, maxW) => {
+      const rows = []; let row = []; let rw = 0;
+      items.forEach(it => {
+        const w = it.label.length * legFont * 0.62 + 34;
+        if (row.length && rw + w > maxW) { rows.push({ items: row, width: rw }); row = []; rw = 0; }
+        row.push({ ...it, w }); rw += w;
+      });
+      if (row.length) rows.push({ items: row, width: rw });
+      return rows;
+    };
+
+    if (s.theme.legendPosition === 'top' && legendItems.length) {
+      const rows = layoutLegendRows(legendItems, innerW);
+      let ly = cursorTop + 4;
+      rows.forEach(r => {
+        let lx = s.texts.titleAlign === 'center' ? Math.max(pad, (W - r.width) / 2) : pad;
+        r.items.forEach(it => {
+          legendSvg += `<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})"><circle cx="5.5" cy="5.5" r="5" fill="${escXml(it.color)}"/><text class="chart-legend" x="17" y="10" font-size="${legFont}" font-weight="500" fill="${escXml(s.theme.textColor)}">${escXml(it.label)}</text></g>`;
+          lx += it.w;
+        });
+        ly += 24;
+      });
+      cursorTop = ly + 10;
+    } else if (s.theme.legendPosition === 'bottom' && legendItems.length) {
+      const rows = layoutLegendRows(legendItems, innerW);
+      const totalLH = rows.length * 24;
+      let ly = H - pad - footerH - totalLH + 6;
+      rows.forEach(r => {
+        let lx = Math.max(pad, (W - r.width) / 2);
+        r.items.forEach(it => {
+          legendSvg += `<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})"><circle cx="5.5" cy="5.5" r="5" fill="${escXml(it.color)}"/><text class="chart-legend" x="17" y="10" font-size="${legFont}" font-weight="500" fill="${escXml(s.theme.textColor)}">${escXml(it.label)}</text></g>`;
+          lx += it.w;
+        });
+        ly += 24;
+      });
+      plotBottomReserve += totalLH + 14;
+    } else if (s.theme.legendPosition === 'right' && legendItems.length) {
+      plotRightReserve = Math.min(240, Math.max(130, Math.max(...legendItems.map(i => i.label.length)) * 8.4 + 46));
+      const lx = W - pad - plotRightReserve + 22;
+      let ly = Math.max(cursorTop + 12, cursorTop + (H - cursorTop - pad - plotBottomReserve - legendItems.length * 26) / 2);
+      legendItems.forEach(it => {
+        legendSvg += `<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})"><circle cx="5.5" cy="5.5" r="5" fill="${escXml(it.color)}"/><text class="chart-legend" x="17" y="10" font-size="${legFont}" font-weight="500" fill="${escXml(s.theme.textColor)}">${escXml(it.label)}</text></g>`;
+        ly += 26;
+      });
+    }
+
+    let plotX = pad, plotY = cursorTop + 6, plotW = W - pad * 2 - plotRightReserve, plotH = H - plotY - pad - plotBottomReserve;
+    let chartSvg = '';
+
+    if (['bar', 'combo', 'line', 'area', 'scatter'].includes(s.type)) {
+      const yMargin = s.texts.yAxis.trim() ? 76 : 54;
+      const denseX = labels.length > 10 || labels.some(l => l.length > 10);
+      const xMargin = (s.texts.xAxis.trim() ? 48 : 30) + (denseX && labels.length > 6 ? 18 : 0);
+      plotX += yMargin; plotW = Math.max(80, plotW - yMargin); plotH = Math.max(80, plotH - xMargin);
+
+      const allVals = series.flatMap(ser => ser.values);
+      if (s.target.enabled && Number.isFinite(s.target.value)) allVals.push(s.target.value);
+      const scale = niceScale(s.type === 'scatter' ? Math.min(...allVals) : Math.min(0, ...allVals), Math.max(...allVals, 1), 5);
+      const range = (scale.max - scale.min) || 1;
+      const yToPx = (v) => plotY + plotH - ((v - scale.min) / range) * plotH;
+      const zeroY = yToPx(Math.max(scale.min, Math.min(scale.max, 0)));
+      const catIsBand = s.type === 'bar' || s.type === 'combo';
+      const xForIdx = (i) => catIsBand ? plotX + (plotW / labels.length) * (i + 0.5) : (labels.length === 1 ? plotX + plotW / 2 : plotX + (plotW / (labels.length - 1)) * i);
+
+      if (s.style.gridMode === 'horizontal' || s.style.gridMode === 'both') {
+        scale.ticks.forEach(t => chartSvg += `<line class="chart-grid" x1="${plotX}" y1="${yToPx(t).toFixed(1)}" x2="${plotX + plotW}" y2="${yToPx(t).toFixed(1)}" stroke="${escXml(s.theme.gridColor)}" stroke-width="1"${dashAttr}/>`);
+      }
+      if (s.style.gridMode === 'vertical' || s.style.gridMode === 'both') {
+        labels.forEach((_, i) => chartSvg += `<line class="chart-grid" x1="${xForIdx(i).toFixed(1)}" y1="${plotY}" x2="${xForIdx(i).toFixed(1)}" y2="${plotY + plotH}" stroke="${escXml(s.theme.gridColor)}" stroke-width="1"${dashAttr}/>`);
+      }
+      if (s.style.showAxes) {
+        chartSvg += `<line class="chart-axis" x1="${plotX}" y1="${plotY}" x2="${plotX}" y2="${plotY + plotH}" stroke="${escXml(s.theme.gridColor)}" stroke-width="1.5"/>`;
+        chartSvg += `<line class="chart-axis" x1="${plotX}" y1="${zeroY.toFixed(1)}" x2="${plotX + plotW}" y2="${zeroY.toFixed(1)}" stroke="${escXml(s.theme.mutedColor)}" stroke-opacity="0.6" stroke-width="1.5"/>`;
+      }
+      scale.ticks.forEach(t => chartSvg += `<text class="chart-axis-label" x="${plotX - 10}" y="${(yToPx(t) + 4.5).toFixed(1)}" text-anchor="end" font-size="12" fill="${escXml(s.theme.mutedColor)}">${escXml(formatVal(t, { short: true }))}</text>`);
+      if (s.texts.yAxis.trim()) {
+        const cy = plotY + plotH / 2;
+        chartSvg += `<text x="${pad + 14}" y="${cy}" text-anchor="middle" font-size="12" font-weight="600" fill="${escXml(s.theme.mutedColor)}" transform="rotate(-90 ${pad + 14} ${cy})">${escXml(s.texts.yAxis)}</text>`;
+      }
+      if (s.texts.xAxis.trim()) {
+        chartSvg += `<text x="${plotX + plotW / 2}" y="${plotY + plotH + xMargin - 4}" text-anchor="middle" font-size="12" font-weight="600" fill="${escXml(s.theme.mutedColor)}">${escXml(s.texts.xAxis)}</text>`;
+      }
+      const perCatW = plotW / Math.max(1, labels.length);
+      const maxLblW = Math.max(...labels.map(l => l.length)) * 7.5;
+      const rotateX = maxLblW > perCatW * 0.92;
+      labels.forEach((lbl, i) => {
+        const cx = xForIdx(i);
+        if (rotateX) {
+          chartSvg += `<text class="chart-axis-label" x="${cx.toFixed(1)}" y="${plotY + plotH + 16}" text-anchor="end" font-size="12" font-weight="500" fill="${escXml(s.theme.mutedColor)}" transform="rotate(-32 ${cx.toFixed(1)} ${plotY + plotH + 16})">${escXml(lbl)}</text>`;
+        } else {
+          chartSvg += `<text class="chart-axis-label" x="${cx.toFixed(1)}" y="${plotY + plotH + 22}" text-anchor="middle" font-size="13" font-weight="500" fill="${escXml(s.theme.mutedColor)}">${escXml(lbl)}</text>`;
+        }
+      });
+
+      if (s.type === 'bar' || s.type === 'combo') {
+        const barSeries = s.type === 'combo' ? [series[0]] : series;
+        const catW = plotW / labels.length, usableW = catW * (1 - s.style.barGap);
+        const barW = Math.max(4, usableW / barSeries.length - (barSeries.length > 1 ? 4 : 0));
+        const innerStep = barSeries.length > 1 ? usableW / barSeries.length : usableW;
+        labels.forEach((lbl, ci) => {
+          const gStart = plotX + catW * ci + (catW - usableW) / 2;
+          barSeries.forEach((ser, si) => {
+            const val = ser.values[ci] ?? 0, yVal = yToPx(val), isPos = val >= 0;
+            const bx = gStart + innerStep * si, by = isPos ? yVal : zeroY, bh = Math.max(1, Math.abs(zeroY - yVal));
+            chartSvg += `<path class="chart-bar" d="${roundedBarPath(bx, by, barW, bh, s.style.barRadius, isPos ? 'up' : 'down')}" fill="${escXml(ser.color)}"${filterAttr} data-tip-label="${escXml(lbl)}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(val))}"/>`;
+            if (s.style.showValues) chartSvg += `<text class="chart-value" x="${(bx + barW / 2).toFixed(1)}" y="${(isPos ? by - 7 : by + bh + s.style.valueSize + 2).toFixed(1)}" text-anchor="middle" font-size="${s.style.valueSize}" font-weight="700" fill="${escXml(s.theme.textColor)}">${escXml(formatVal(val))}</text>`;
+          });
+        });
+      }
+
+      if (s.type === 'combo') {
+        const lineSeries = series.length > 1 ? series.slice(1) : [series[0]];
+        lineSeries.forEach(ser => {
+          const pts = labels.map((_, i) => [xForIdx(i), yToPx(ser.values[i] ?? 0)]);
+          const d = s.style.smooth ? smoothPath(pts) : linearPath(pts);
+          const color = series.length > 1 ? ser.color : '#26c485';
+          chartSvg += `<path class="chart-line" d="${d}" fill="none" stroke="${escXml(color)}" stroke-width="${s.style.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"${filterAttr}/>`;
+          pts.forEach((pt, i) => {
+            const val = ser.values[i] ?? 0;
+            if (s.style.showDots) chartSvg += `<circle class="chart-dot" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="${s.style.dotSize}" fill="${escXml(s.canvas.transparent ? '#2c2c2c' : s.canvas.background)}" stroke="${escXml(color)}" stroke-width="2.5" data-tip-label="${escXml(labels[i])}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(val))}"/>`;
+            if (s.style.showValues && series.length > 1) chartSvg += `<text class="chart-value" x="${pt[0].toFixed(1)}" y="${(pt[1] - s.style.dotSize - 9).toFixed(1)}" text-anchor="middle" font-size="${s.style.valueSize}" font-weight="700" fill="${escXml(color)}">${escXml(formatVal(val))}</text>`;
+          });
+        });
+      }
+
+      if (s.type === 'line' || s.type === 'area') {
+        series.forEach((ser, si) => {
+          const pts = labels.map((_, i) => [xForIdx(i), yToPx(ser.values[i] ?? 0)]);
+          const d = s.style.smooth ? smoothPath(pts) : linearPath(pts);
+          const isSecondDash = s.type === 'area' && s.style.areaDash2 && si === 1 && series.length >= 2;
+          if (s.type === 'area' && !isSecondDash && pts.length) {
+            chartSvg += `<path class="chart-area" d="${d} L ${pts[pts.length - 1][0].toFixed(2)} ${zeroY.toFixed(2)} L ${pts[0][0].toFixed(2)} ${zeroY.toFixed(2)} Z" fill="url(#${pfx}_ar_${si})"/>`;
+          }
+          const lineDash = isSecondDash ? ' stroke-dasharray="5 5"' : '';
+          const lineW = isSecondDash ? Math.max(1.8, s.style.strokeWidth * 0.54) : s.style.strokeWidth;
+          chartSvg += `<path class="chart-line" d="${d}" fill="none" stroke="${escXml(ser.color)}" stroke-width="${lineW}" stroke-linecap="round" stroke-linejoin="round"${lineDash}${filterAttr}/>`;
+          pts.forEach((pt, i) => {
+            const val = ser.values[i] ?? 0;
+            if (s.style.showDots) chartSvg += `<circle class="chart-dot" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="${isSecondDash ? Math.max(3, s.style.dotSize - 1) : s.style.dotSize}" fill="${escXml(s.canvas.transparent ? '#2c2c2c' : s.canvas.background)}" stroke="${escXml(ser.color)}" stroke-width="${isSecondDash ? 2 : Math.max(2, s.style.strokeWidth * 0.7)}" data-tip-label="${escXml(labels[i])}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(val))}"/>`;
+            else chartSvg += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="12" fill="transparent" data-tip-label="${escXml(labels[i])}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(val))}"/>`;
+            if (s.style.showValues) chartSvg += `<text class="chart-value" x="${pt[0].toFixed(1)}" y="${(pt[1] - s.style.dotSize - 9).toFixed(1)}" text-anchor="middle" font-size="${s.style.valueSize}" font-weight="700" fill="${escXml(s.theme.textColor)}">${escXml(formatVal(val))}</text>`;
+          });
+        });
+      }
+
+      if (s.type === 'scatter') {
+        series.forEach(ser => {
+          labels.forEach((lbl, i) => {
+            const val = ser.values[i] ?? 0, x = xForIdx(i), y = yToPx(val), r = Math.max(5.5, s.style.dotSize * 1.4);
+            chartSvg += `<circle class="chart-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${escXml(ser.color)}" fill-opacity="0.88" stroke="${escXml(s.canvas.transparent ? '#2c2c2c' : s.canvas.background)}" stroke-width="2"${filterAttr} data-tip-label="${escXml(lbl)}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(val))}"/>`;
+            if (s.style.showValues) chartSvg += `<text class="chart-value" x="${x.toFixed(1)}" y="${(y - r - 6).toFixed(1)}" text-anchor="middle" font-size="${s.style.valueSize}" font-weight="700" fill="${escXml(s.theme.textColor)}">${escXml(formatVal(val))}</text>`;
+          });
+        });
+      }
+
+      if (s.target.enabled && Number.isFinite(s.target.value)) {
+        const ty = yToPx(s.target.value);
+        const tText = `${s.target.label ? s.target.label + ': ' : ''}${formatVal(s.target.value)}`;
+        const bwTag = Math.max(60, tText.length * 7.6 + 16);
+        chartSvg += `<g class="chart-target">
+          <line x1="${plotX}" y1="${ty.toFixed(1)}" x2="${plotX + plotW}" y2="${ty.toFixed(1)}" stroke="${escXml(s.target.color)}" stroke-width="2" stroke-dasharray="7 5"/>
+          <rect x="${(plotX + plotW - bwTag).toFixed(1)}" y="${(ty - 24).toFixed(1)}" width="${bwTag}" height="20" rx="6" fill="${escXml(s.target.color)}"/>
+          <text x="${(plotX + plotW - bwTag / 2).toFixed(1)}" y="${(ty - 10).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#18181b">${escXml(tText)}</text>
+        </g>`;
+      }
+    } else if (s.type === 'hbar') {
+      const leftMargin = Math.min(200, Math.max(70, Math.max(3, ...labels.map(l => l.length)) * 8.6 + 20));
+      const bottomMargin = s.texts.xAxis.trim() ? 48 : 28;
+      plotX += leftMargin; plotW = Math.max(80, plotW - leftMargin); plotH = Math.max(80, plotH - bottomMargin);
+      const allVals = series.flatMap(ser => ser.values);
+      if (s.target.enabled && Number.isFinite(s.target.value)) allVals.push(s.target.value);
+      const scale = niceScale(Math.min(0, ...allVals), Math.max(...allVals, 1), 5);
+      const range = (scale.max - scale.min) || 1;
+      const xToPx = (v) => plotX + ((v - scale.min) / range) * plotW;
+      const zeroX = xToPx(Math.max(scale.min, Math.min(scale.max, 0)));
+
+      if (s.style.gridMode !== 'none') scale.ticks.forEach(t => chartSvg += `<line class="chart-grid" x1="${xToPx(t).toFixed(1)}" y1="${plotY}" x2="${xToPx(t).toFixed(1)}" y2="${plotY + plotH}" stroke="${escXml(s.theme.gridColor)}" stroke-width="1"${dashAttr}/>`);
+      if (s.style.showAxes) chartSvg += `<line class="chart-axis" x1="${zeroX.toFixed(1)}" y1="${plotY}" x2="${zeroX.toFixed(1)}" y2="${plotY + plotH}" stroke="${escXml(s.theme.mutedColor)}" stroke-opacity="0.6" stroke-width="1.5"/>`;
+      scale.ticks.forEach(t => chartSvg += `<text class="chart-axis-label" x="${xToPx(t).toFixed(1)}" y="${plotY + plotH + 20}" text-anchor="middle" font-size="12" fill="${escXml(s.theme.mutedColor)}">${escXml(formatVal(t, { short: true }))}</text>`);
+      if (s.texts.xAxis.trim()) chartSvg += `<text x="${plotX + plotW / 2}" y="${plotY + plotH + 42}" text-anchor="middle" font-size="12" font-weight="600" fill="${escXml(s.theme.mutedColor)}">${escXml(s.texts.xAxis)}</text>`;
+
+      const catH = plotH / labels.length, usableH = catH * (1 - s.style.barGap);
+      const barH = Math.max(4, usableH / series.length - (series.length > 1 ? 4 : 0));
+      const step = series.length > 1 ? usableH / series.length : usableH;
+      labels.forEach((lbl, ci) => {
+        chartSvg += `<text class="chart-axis-label" x="${plotX - 12}" y="${(plotY + catH * ci + catH / 2 + 4.5).toFixed(1)}" text-anchor="end" font-size="13" font-weight="500" fill="${escXml(s.theme.textColor)}">${escXml(lbl)}</text>`;
+        const gStart = plotY + catH * ci + (catH - usableH) / 2;
+        series.forEach((ser, si) => {
+          const val = ser.values[ci] ?? 0, xVal = xToPx(val), isPos = val >= 0;
+          const bx = isPos ? zeroX : xVal, bwBar = Math.max(1, Math.abs(xVal - zeroX)), by = gStart + step * si;
+          chartSvg += `<path class="chart-bar" d="${roundedBarPath(bx, by, bwBar, barH, s.style.barRadius, isPos ? 'right' : 'left')}" fill="${escXml(ser.color)}"${filterAttr} data-tip-label="${escXml(lbl)}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(val))}"/>`;
+          if (s.style.showValues) chartSvg += `<text class="chart-value" x="${(isPos ? bx + bwBar + 8 : bx - 8).toFixed(1)}" y="${(by + barH / 2 + s.style.valueSize * 0.35).toFixed(1)}" text-anchor="${isPos ? 'start' : 'end'}" font-size="${s.style.valueSize}" font-weight="700" fill="${escXml(s.theme.textColor)}">${escXml(formatVal(val))}</text>`;
+        });
+      });
+
+      if (s.target.enabled && Number.isFinite(s.target.value)) {
+        const tx = xToPx(s.target.value);
+        const tText = `${s.target.label ? s.target.label + ': ' : ''}${formatVal(s.target.value)}`;
+        chartSvg += `<g class="chart-target">
+          <line x1="${tx.toFixed(1)}" y1="${plotY}" x2="${tx.toFixed(1)}" y2="${plotY + plotH}" stroke="${escXml(s.target.color)}" stroke-width="2" stroke-dasharray="7 5"/>
+          <text x="${tx.toFixed(1)}" y="${plotY - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="${escXml(s.target.color)}">${escXml(tText)}</text>
+        </g>`;
+      }
+    } else if (isRadial) {
+      const cx = plotX + plotW / 2, cy = plotY + plotH / 2;
+      const noLegend = s.theme.legendPosition === 'none';
+      const maxR = Math.max(40, Math.min(plotW, plotH) * (noLegend ? 0.34 : 0.42));
+      const rIn = s.type === 'donut' ? maxR * s.style.donutRatio : 0;
+      const vals = labels.map((_, i) => Math.max(0, series[0].values[i] ?? 0));
+      const total = vals.reduce((a, b) => a + b, 0);
+
+      if (total <= 0) {
+        chartSvg += `<circle cx="${cx}" cy="${cy}" r="${maxR}" fill="none" stroke="${escXml(s.theme.gridColor)}" stroke-width="2" stroke-dasharray="6 6"/>`;
+        chartSvg += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="15" fill="${escXml(s.theme.mutedColor)}">Нет положительных значений</text>`;
+      } else {
+        let a = -Math.PI / 2;
+        vals.forEach((v, i) => {
+          const share = v / total, end = a + share * Math.PI * 2, color = getSliceColor(s, i);
+          const pct = (share * 100).toFixed(1).replace(/\.0$/, '') + '%';
+          if (share > 0) {
+            chartSvg += `<path class="chart-slice" d="${arcPath(cx, cy, maxR, rIn, a, end)}" fill="${escXml(color)}" stroke="${escXml(s.canvas.transparent ? '#2c2c2c' : s.canvas.background)}" stroke-width="2"${filterAttr} data-tip-label="${escXml(labels[i])}" data-tip-series="${escXml(series[0].name)}" data-tip-value="${escXml(`${formatVal(v)} (${pct})`)}" />`;
+            const mid = (a + end) / 2;
+            if (s.style.showValues && share > 0.05) {
+              const lr = s.type === 'donut' ? (maxR + rIn) / 2 : maxR * 0.64;
+              chartSvg += `<text class="chart-value" x="${(cx + lr * Math.cos(mid)).toFixed(1)}" y="${(cy + lr * Math.sin(mid) + 5).toFixed(1)}" text-anchor="middle" font-size="${s.style.valueSize}" font-weight="700" fill="#ffffff">${escXml(s.style.piePercent ? pct : formatVal(v))}</text>`;
+            }
+            if (noLegend && share > 0.03) {
+              const ox = cx + (maxR + 22) * Math.cos(mid), oy = cy + (maxR + 22) * Math.sin(mid);
+              chartSvg += `<text class="chart-axis-label" x="${ox.toFixed(1)}" y="${(oy + 4).toFixed(1)}" text-anchor="${Math.cos(mid) >= 0 ? 'start' : 'end'}" font-size="13" font-weight="600" fill="${escXml(s.theme.textColor)}">${escXml(labels[i])}${s.style.piePercent ? ` · ${pct}` : ''}</text>`;
+            }
+          }
+          a = end;
+        });
+        if (s.type === 'donut') {
+          chartSvg += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="${Math.max(20, Math.round(rIn * 0.44))}" font-weight="800" fill="${escXml(s.theme.textColor)}">${escXml(formatVal(total, { short: true }))}</text>`;
+          chartSvg += `<text x="${cx}" y="${cy + Math.max(24, Math.round(rIn * 0.3))}" text-anchor="middle" font-size="13" fill="${escXml(s.theme.mutedColor)}">${escXml(series[0].name)}</text>`;
+        }
+      }
+    } else if (s.type === 'radar') {
+      const cx = plotX + plotW / 2, cy = plotY + plotH / 2, maxR = Math.max(40, Math.min(plotW, plotH) * 0.39);
+      const n = Math.max(3, labels.length), maxV = Math.max(1, ...series.flatMap(ser => ser.values));
+      for (let r = 1; r <= 4; r++) {
+        const rr = (maxR * r) / 4;
+        const pts = Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (Math.PI * 2 * i) / n; return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`; });
+        chartSvg += `<polygon class="chart-grid" points="${pts.join(' ')}" fill="none" stroke="${escXml(s.theme.gridColor)}" stroke-width="1"${dashAttr}/>`;
+      }
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (Math.PI * 2 * i) / n;
+        chartSvg += `<line class="chart-axis" x1="${cx}" y1="${cy}" x2="${(cx + maxR * Math.cos(a)).toFixed(1)}" y2="${(cy + maxR * Math.sin(a)).toFixed(1)}" stroke="${escXml(s.theme.gridColor)}" stroke-width="1"/>`;
+        if (labels[i] !== undefined) chartSvg += `<text class="chart-axis-label" x="${(cx + (maxR + 24) * Math.cos(a)).toFixed(1)}" y="${(cy + (maxR + 24) * Math.sin(a) + 4).toFixed(1)}" text-anchor="${Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end')}" font-size="13" font-weight="600" fill="${escXml(s.theme.textColor)}">${escXml(labels[i])}</text>`;
+      }
+      series.forEach(ser => {
+        const pts = Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (Math.PI * 2 * i) / n, rr = (Math.max(0, ser.values[i] ?? 0) / maxV) * maxR; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; });
+        chartSvg += `<polygon class="chart-area" points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${escXml(ser.color)}" fill-opacity="0.22" stroke="${escXml(ser.color)}" stroke-width="${s.style.strokeWidth}"${filterAttr}/>`;
+        pts.forEach((pt, i) => {
+          if (s.style.showDots && labels[i] !== undefined) chartSvg += `<circle class="chart-dot" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="${s.style.dotSize}" fill="${escXml(ser.color)}" stroke="${escXml(s.canvas.transparent ? '#2c2c2c' : s.canvas.background)}" stroke-width="1.5" data-tip-label="${escXml(labels[i])}" data-tip-series="${escXml(ser.name)}" data-tip-value="${escXml(formatVal(ser.values[i] ?? 0))}"/>`;
+          if (s.style.showValues && labels[i] !== undefined) chartSvg += `<text class="chart-value" x="${pt[0].toFixed(1)}" y="${(pt[1] - 10).toFixed(1)}" text-anchor="middle" font-size="${Math.max(10, s.style.valueSize - 1)}" font-weight="700" fill="${escXml(s.theme.textColor)}">${escXml(formatVal(ser.values[i] ?? 0))}</text>`;
+        });
+      });
+    }
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${escXml(s.theme.font)}">
+  <defs>${defs}</defs>
+  ${embeddedStyle}
+  ${bgRect}
+  <g>${headerSvg}</g>
+  <g>${legendSvg}</g>
+  <g>${chartSvg}</g>
+  <g>${footerSvg}</g>
+</svg>`;
+  }
+
+  const resolveHtml = (tpl) => tpl
+    .replace(/\{\{\s*title\s*\}\}/g, () => escHtml(state.texts.title))
+    .replace(/\{\{\s*subtitle\s*\}\}/g, () => escHtml(state.texts.subtitle))
+    .replace(/\{\{\s*source\s*\}\}/g, () => escHtml(state.texts.footnote))
+    .replace(/\{\{\s*watermark\s*\}\}/g, () => escHtml(state.texts.watermark));
+
+  /* ==================== РЕНДЕР, ЗУМ И КОНТЕКСТНЫЙ ИНСПЕКТОР ==================== */
+  function updateContextualControls() {
+    const t = state.type;
+    const isRadial = t === 'pie' || t === 'donut';
+    const isCartesian = ['bar', 'hbar', 'combo', 'line', 'area', 'scatter'].includes(t);
+    const hasBars = ['bar', 'hbar', 'combo'].includes(t);
+    const hasLines = ['line', 'area', 'combo', 'scatter', 'radar'].includes(t);
+    $$('[data-ctx]').forEach(el => {
+      const ctx = el.dataset.ctx;
+      let show = true;
+      if (ctx === 'cartesian') show = isCartesian;
+      else if (ctx === 'bars') show = hasBars;
+      else if (ctx === 'lines') show = hasLines;
+      else if (ctx === 'donut') show = t === 'donut';
+      else if (ctx === 'radial') show = isRadial;
+      else if (ctx === 'areaOnly') show = t === 'area';
+      el.classList.toggle('ctx-hide', !show);
+    });
+  }
+
+  function updateStats() {
+    const all = state.data.series.flatMap(s => s.values).filter(Number.isFinite);
+    $('#statSum').textContent = formatVal(all.reduce((a, b) => a + b, 0), { short: true });
+    $('#statSumSub').textContent = `${state.data.series.length} сер. · ${all.length} точек`;
+    $('#statMax').textContent = formatVal(all.length ? Math.max(...all) : 0, { short: true });
+    $('#statMaxSub').textContent = `тип: ${CHART_TYPES.find(t => t.id === state.type)?.label || state.type}`;
+    $('#statShape').textContent = `${state.data.series.length} × ${state.data.labels.length}`;
+    $('#statFormatSub').textContent = `${state.canvas.width}×${state.canvas.height} · ${exportFormat.toUpperCase()}`;
+  }
+
+  function applyZoom() {
+    const vp = $('#viewport');
+    if (!vp || !vp.clientWidth) return;
+    const availW = Math.max(180, vp.clientWidth - 36);
+    const availH = Math.max(180, vp.clientHeight - 36);
+    currentScale = zoomMode === 'fit'
+      ? Math.min(availW / state.canvas.width, availH / state.canvas.height, 1.1)
+      : zoomMode;
+    $('#zoomLabel').textContent = Math.round(currentScale * 100) + '%';
+
+    const dispW = Math.round(state.canvas.width * currentScale);
+    const dispH = Math.round(state.canvas.height * currentScale);
+    $('#zoomSizer').style.width = dispW + 'px';
+    $('#zoomSizer').style.height = dispH + 'px';
+    const holder = $('#artboardHolder');
+    holder.style.width = state.canvas.width + 'px';
+    holder.style.height = state.canvas.height + 'px';
+    holder.style.transform = `scale(${currentScale})`;
+  }
+
+  function renderMiniPreview(el, idPrefix) {
+    const wrap = el.parentElement;
+    if (!wrap || wrap.clientWidth < 40) return;
+    const svgInner = buildChartSvg(state, { idPrefix }).replace(/^<\?xml[^>]*\?>\s*/, '');
+    const availW = Math.max(160, wrap.clientWidth - 28);
+    const availH = Math.max(150, (window.innerWidth <= 860 ? 320 : wrap.clientHeight) - 28);
+    const sc = Math.min(availW / state.canvas.width, availH / state.canvas.height, 1);
+    el.style.width = Math.round(state.canvas.width * sc) + 'px';
+    el.style.height = Math.round(state.canvas.height * sc) + 'px';
+    el.classList.toggle('checker', state.canvas.transparent);
+    el.innerHTML = `<div style="position:relative;width:${state.canvas.width}px;height:${state.canvas.height}px;transform-origin:top left;transform:scale(${sc});">${svgInner}<div class="html-overlay-layer">${customCodeEnabled ? resolveHtml(customHtml) : ''}</div></div>`;
+  }
+
+  function renderChart() {
+    $('#userCssLive').textContent = customCodeEnabled ? scopeCss(customCss, '.gs-scope') : '';
+
+    if (activeView === 'studio') {
+      const svgInner = buildChartSvg(state, { idPrefix: 'main' }).replace(/^<\?xml[^>]*\?>\s*/, '');
+      $('#svgMount').innerHTML = svgInner;
+      $('#htmlOverlay').innerHTML = customCodeEnabled ? resolveHtml(customHtml) : '';
+      $('#artboardHolder').style.borderRadius = state.canvas.radius + 'px';
+      $('#artboardHolder').classList.toggle('checker', state.canvas.transparent);
+      applyZoom();
+    } else if (activeView === 'data') {
+      renderMiniPreview($('#dataMiniPreview'), 'mData');
+    } else if (activeView === 'code') {
+      renderMiniPreview($('#codeMiniPreview'), 'mCode');
+    }
+
+    const badge = `${state.canvas.width} × ${state.canvas.height} · ${ratioLabel(state.canvas.width, state.canvas.height)}`;
+    $('#dimBadge').textContent = badge;
+    $('#dataDimSub').textContent = badge;
+    $('#codeDimSub').textContent = badge;
+    updateContextualControls();
+    updateStats();
+  }
+
+  function syncGuiFromState() {
+    $$('#modeToggle button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+    $$('#chartTypeGrid .type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
+    $$('#paletteGrid .palette-btn').forEach(b => b.classList.toggle('active', b.dataset.palette === state.theme.palette));
+    $('#enableCustomCode').checked = customCodeEnabled;
+
+    const sk = `${state.canvas.width}x${state.canvas.height}`;
+    $('#sizePresetSelect').value = $(`#sizePresetSelect option[value="${sk}"]`) ? sk : 'custom';
+    $('#inWidth').value = state.canvas.width; $('#inHeight').value = state.canvas.height;
+    $('#inPadding').value = state.canvas.padding; $('#valPadding').textContent = state.canvas.padding + 'px';
+    $('#inRadius').value = state.canvas.radius; $('#valRadius').textContent = state.canvas.radius + 'px';
+    $('#inTransparent').checked = state.canvas.transparent; $('#inGradient').checked = state.canvas.gradient;
+    $('#inBg').value = normalizeHex(state.canvas.background, '#2c2c2c');
+    $('#inBg2').value = normalizeHex(state.canvas.background2, '#242424');
+    $('#inShowBorder').checked = state.canvas.showBorder;
+    $('#inBorderColor').value = normalizeHex(state.canvas.borderColor, '#404040');
+    $('#inBorderWidth').value = state.canvas.borderWidth;
+
+    $('#inTitle').value = state.texts.title; $('#inSubtitle').value = state.texts.subtitle;
+    $('#inTitleSize').value = state.texts.titleSize; $('#inSubtitleSize').value = state.texts.subtitleSize;
+    $('#inTitleAlign').value = state.texts.titleAlign; $('#inXAxis').value = state.texts.xAxis;
+    $('#inYAxis').value = state.texts.yAxis; $('#inFootnote').value = state.texts.footnote;
+    $('#inWatermark').value = state.texts.watermark; $('#inLegendPos').value = state.theme.legendPosition;
+
+    $('#inPrefix').value = state.format.prefix; $('#inSuffix').value = state.format.suffix;
+    $('#inDecimals').value = state.format.decimals; $('#inSpaceSep').checked = state.format.spaceSep;
+
+    $('#inTargetOn').checked = state.target.enabled; $('#inTargetVal').value = state.target.value;
+    $('#inTargetLabel').value = state.target.label; $('#inTargetColor').value = normalizeHex(state.target.color, '#f8cf52');
+
+    $('#inFont').value = state.theme.font;
+    $('#inTextColor').value = normalizeHex(state.theme.textColor, '#f5f5f5');
+    $('#inMutedColor').value = normalizeHex(state.theme.mutedColor, '#9a9a9a');
+    $('#inGridColor').value = normalizeHex(state.theme.gridColor, '#3b3b3b');
+
+    $('#inBarRadius').value = state.style.barRadius; $('#valBarRadius').textContent = state.style.barRadius + 'px';
+    $('#inBarGap').value = state.style.barGap; $('#valBarGap').textContent = Math.round(state.style.barGap * 100) + '%';
+    $('#inStrokeW').value = state.style.strokeWidth; $('#valStrokeW').textContent = state.style.strokeWidth + 'px';
+    $('#inDotSize').value = state.style.dotSize; $('#valDotSize').textContent = state.style.dotSize + 'px';
+    $('#inDonut').value = state.style.donutRatio; $('#valDonut').textContent = Math.round(state.style.donutRatio * 100) + '%';
+    $('#inValueSize').value = state.style.valueSize; $('#valValueSize').textContent = state.style.valueSize + 'px';
+    $('#inGridMode').value = state.style.gridMode; $('#inGridDashed').checked = state.style.gridDashed;
+    $('#inShowAxes').checked = state.style.showAxes; $('#inAreaDash2').checked = state.style.areaDash2;
+    $('#inSmooth').checked = state.style.smooth; $('#inShowDots').checked = state.style.showDots;
+    $('#inShowValues').checked = state.style.showValues; $('#inShadow').checked = state.style.shadow;
+    $('#inPiePercent').checked = state.style.piePercent;
+  }
+
+  function syncXmlFromState() {
+    if (document.activeElement === $('#xmlEditor')) return;
+    $('#xmlEditor').value = stateToXml(state);
+    $('#xmlStatus').className = 'status-line ok';
+    $('#xmlStatus').textContent = '● XML синхронизирован';
+  }
+
+  function renderDataTable() {
+    const isRad = state.type === 'pie' || state.type === 'donut';
+    let html = '<thead><tr><th style="min-width:130px;padding:8px;color:var(--muted);text-align:left;">Категория</th>';
+    state.data.series.forEach((ser, si) => {
+      html += `<th><div class="series-head"><input type="color" data-ser-color="${si}" value="${normalizeHex(ser.color)}"/><input type="text" data-ser-name="${si}" value="${escXml(ser.name)}"/>${state.data.series.length > 1 ? `<button class="del-x" data-del-ser="${si}" title="Удалить серию">✕</button>` : ''}</div></th>`;
+    });
+    html += '</tr></thead><tbody>';
+    state.data.labels.forEach((lbl, ri) => {
+      const sc = normalizeHex(getSliceColor(state, ri));
+      html += `<tr><td><div style="display:flex;align-items:center;gap:4px;">${isRad ? `<input type="color" class="row-color" data-slice-color="${ri}" value="${sc}" title="Цвет доли"/>` : ''}<input type="text" data-row-label="${ri}" value="${escXml(lbl)}"/>${state.data.labels.length > 1 ? `<button class="del-x" data-del-row="${ri}" title="Удалить строку">✕</button>` : ''}</div></td>`;
+      state.data.series.forEach((ser, si) => { html += `<td><input type="number" step="any" data-cell-r="${ri}" data-cell-s="${si}" value="${ser.values[ri] ?? 0}"/></td>`; });
+      html += '</tr>';
+    });
+    $('#dataTable').innerHTML = html + '</tbody>';
+  }
+
+  function syncAll(opts = {}) {
+    syncGuiFromState();
+    if (!opts.skipTable) renderDataTable();
+    if (!opts.skipXml) { $('#xmlEditor').value = stateToXml(state); $('#xmlStatus').className = 'status-line ok'; $('#xmlStatus').textContent = '● XML синхронизирован'; }
+    renderChart();
+    if (!opts.fromHistory) { commitHistory(); scheduleAutosave(); }
+  }
+  function onStateChange(opts = {}) {
+    syncGuiFromState();
+    syncXmlFromState();
+    if (opts.refreshTable) renderDataTable();
+    renderChart();
+    pushHistoryDebounced();
+    scheduleAutosave();
+  }
+
+  /* ==================== ПАЛИТРЫ, ПРЕСЕТЫ, СОРТИРОВКА ==================== */
+  function applyPalette(key, shouldSync = true) {
+    const pal = PALETTES[key]; if (!pal) return;
+    state.theme.palette = key;
+    state.data.series.forEach((ser, i) => { ser.color = pal.colors[i % pal.colors.length]; });
+    state.data.sliceColors = [];
+    if (shouldSync) syncAll();
+  }
+
+  function applyPreset(name) {
+    const c = state.canvas, t = state.theme, st = state.style;
+    $$('.preset-pill').forEach(p => p.classList.toggle('active', p.dataset.preset === name));
+    if (name === 'graphite') {
+      c.transparent = false; c.gradient = false; c.background = '#2c2c2c'; c.showBorder = true; c.borderColor = '#404040'; c.borderWidth = 1; c.radius = 16;
+      t.textColor = '#f5f5f5'; t.mutedColor = '#9a9a9a'; t.gridColor = '#3b3b3b';
+      applyPalette('teamify', false); st.shadow = false;
+    } else if (name === 'light') {
+      c.transparent = false; c.gradient = false; c.background = '#ffffff'; c.showBorder = true; c.borderColor = '#e5e7eb'; c.borderWidth = 1; c.radius = 16;
+      t.textColor = '#18181b'; t.mutedColor = '#71717a'; t.gridColor = '#e4e4e7';
+      applyPalette('lightp', false); st.shadow = false;
+    } else if (name === 'violet') {
+      c.transparent = false; c.gradient = true; c.background = '#33246b'; c.background2 = '#232033'; c.showBorder = true; c.borderColor = '#5a45ad'; c.borderWidth = 1; c.radius = 16;
+      t.textColor = '#f5f3ff'; t.mutedColor = '#b4a9de'; t.gridColor = '#463878';
+      applyPalette('ocean', false); st.shadow = true;
+    } else if (name === 'slate') {
+      c.transparent = false; c.gradient = false; c.background = '#1f2329'; c.showBorder = true; c.borderColor = '#373e48'; c.borderWidth = 1; c.radius = 16;
+      t.textColor = '#e6edf3'; t.mutedColor = '#8b949e'; t.gridColor = '#30363d';
+      applyPalette('mint', false); st.shadow = false;
+    } else if (name === 'transparent') {
+      c.transparent = true; c.showBorder = false; c.radius = 0;
+      t.textColor = '#18181b'; t.mutedColor = '#52525b'; t.gridColor = '#d4d4d8';
+      applyPalette('status', false); st.shadow = false;
+    }
+    syncAll();
+    toast('Тема применена');
+  }
+
+  function sortRows(dir = 'desc') {
+    const order = state.data.labels.map((_, i) => i).sort((a, b) => {
+      const av = state.data.series[0].values[a] ?? 0, bv = state.data.series[0].values[b] ?? 0;
+      return dir === 'desc' ? bv - av : av - bv;
+    });
+    state.data.labels = order.map(i => state.data.labels[i]);
+    state.data.sliceColors = order.map(i => state.data.sliceColors?.[i] || '');
+    state.data.series.forEach(s => s.values = order.map(i => s.values[i] ?? 0));
+    syncAll();
+    toast(dir === 'desc' ? 'Отсортировано по убыванию' : 'Отсортировано по возрастанию');
+  }
+
+  /* ==================== ЭКСПОРТ И ПРЕВЬЮ В МОДАЛКЕ ==================== */
+  const downloadBlob = (blob, name) => {
+    const u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 1000);
+  };
+
+  function buildHtmlExport() {
+    const svgInner = buildChartSvg(state, { idPrefix: 'exp', embedCss: true }).replace(/^<\?xml[^>]*\?>\s*/, '');
+    return `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${escHtml(state.texts.title)}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#262626;padding:20px;font-family:system-ui,sans-serif}.cf{position:relative;width:100%;max-width:${state.canvas.width}px;aspect-ratio:${state.canvas.width}/${state.canvas.height}}.cf>svg{display:block;width:100%;height:100%}.cf-ov{position:absolute;inset:0;pointer-events:none}${customCodeEnabled ? customCss : ''}</style></head><body><div class="cf">${svgInner}<div class="cf-ov">${customCodeEnabled ? resolveHtml(customHtml) : ''}</div></div></body></html>`;
+  }
+
+  function buildCsvExport() {
+    const q = (v) => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    return '\uFEFF' + [['Категория', ...state.data.series.map(s => s.name)].map(q).join(','), ...state.data.labels.map((l, i) => [l, ...state.data.series.map(s => s.values[i] ?? 0)].map(q).join(','))].join('\n');
+  }
+
+  const loadSvgImg = (svgStr, w, h) => new Promise((res, rej) => {
+    const u = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(u); res(img); };
+    img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
+    img.width = w; img.height = h; img.src = u;
+  });
+
+  // ИСПРАВЛЕНО: никогда не переиспользуем tainted-canvas после <foreignObject>
+  async function renderToCanvas({ scale = 2, forceTransparent = false, includeHtml = false, bgFillFmt = 'png', silent = false }) {
+    const W = state.canvas.width, H = state.canvas.height;
+    const svgStr = buildChartSvg(state, { idPrefix: 'exp', embedCss: true, forceTransparent });
+
+    const makeCanvas = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(W * scale);
+      c.height = Math.round(H * scale);
+      const ctx = c.getContext('2d');
+      if (!forceTransparent && bgFillFmt === 'jpeg') {
+        ctx.fillStyle = state.canvas.background || '#2c2c2c';
+        ctx.fillRect(0, 0, c.width, c.height);
+      }
+      return { c, ctx };
+    };
+
+    if (includeHtml && customCodeEnabled && customHtml.trim()) {
+      const safeCss = customCss.replace(/\]\]>/g, ']]&gt;');
+      const xhtml = toXhtmlFragment(resolveHtml(customHtml));
+      const wrapped = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${W}px;height:${H}px;overflow:hidden;font-family:system-ui,sans-serif;"><style><![CDATA[${safeCss}]]></style>${svgStr.replace(/^<\?xml[^>]*\?>\s*/, '')}<div style="position:absolute;inset:0;pointer-events:none;">${xhtml}</div></div></foreignObject></svg>`;
+      try {
+        const test = makeCanvas();
+        const img = await loadSvgImg(wrapped, W, H);
+        test.ctx.drawImage(img, 0, 0, test.c.width, test.c.height);
+        // Проверяем, не пометил ли браузер холст как tainted из-за <foreignObject>
+        test.c.toDataURL('image/png');
+        return test.c;
+      } catch {
+        if (!silent) {
+          toast('Браузер не разрешает HTML-оверлей в PNG/JPG — сохранён чистый график (для оверлея берите SVG или HTML)', 'err');
+        }
+      }
+    }
+
+    // Всегда создаём НОВЫЙ чистый canvas
+    const clean = makeCanvas();
+    const img = await loadSvgImg(svgStr, W, H);
+    clean.ctx.drawImage(img, 0, 0, clean.c.width, clean.c.height);
+    return clean.c;
+  }
+
+  function refreshExportPreview() {
+    const sc = parseInt($('#expScale').value, 10) || 2;
+    const isRaster = ['png', 'jpeg', 'webp'].includes(exportFormat);
+    $('#rasterOptions').style.display = isRaster ? 'block' : 'none';
+    $('#expQualityWrap').style.display = (exportFormat === 'jpeg' || exportFormat === 'webp') ? 'block' : 'none';
+    $('#expTranspWrap').style.display = (exportFormat === 'png' || exportFormat === 'webp') ? 'flex' : 'none';
+    $('#expSummaryDims').textContent = isRaster ? `${state.canvas.width * sc} × ${state.canvas.height * sc} px` : (exportFormat === 'svg' ? `${state.canvas.width} × ${state.canvas.height} (вектор)` : 'Текст');
+    $('#expSummaryFmt').textContent = exportFormat.toUpperCase();
+    $('#expSummarySize').textContent = '…';
+
+    clearTimeout(expTimer);
+    expTimer = setTimeout(async () => {
+      if (!$('#exportModal').classList.contains('open')) return;
+      try {
+        if (exportFormat === 'svg') {
+          const svg = buildChartSvg(state, { idPrefix: 'exp', embedCss: true, forceTransparent: state.canvas.transparent });
+          $('#expSummarySize').textContent = formatBytes(new Blob([svg]).size);
+          $('#expPreviewStrip').innerHTML = `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="Превью"/>`;
+        } else if (exportFormat === 'html') {
+          $('#expSummarySize').textContent = formatBytes(new Blob([buildHtmlExport()]).size);
+        } else if (exportFormat === 'xml') {
+          $('#expSummarySize').textContent = formatBytes(new Blob([stateToXml(state)]).size);
+        } else if (exportFormat === 'json') {
+          $('#expSummarySize').textContent = formatBytes(new Blob([JSON.stringify({ version: 5, state, customCodeEnabled, customCss, customHtml })]).size);
+        } else if (exportFormat === 'csv') {
+          $('#expSummarySize').textContent = formatBytes(new Blob([buildCsvExport()]).size);
+        } else {
+          const transparent = exportFormat !== 'jpeg' && $('#expTransparent').checked;
+          const prevCv = await renderToCanvas({ scale: 0.6, forceTransparent: transparent, includeHtml: $('#expIncludeHtml').checked, bgFillFmt: exportFormat, silent: true });
+          $('#expPreviewStrip').innerHTML = `<img src="${prevCv.toDataURL('image/png')}" alt="Превью"/>`;
+          const fullCv = await renderToCanvas({ scale: Math.min(sc, 2), forceTransparent: transparent, includeHtml: $('#expIncludeHtml').checked, bgFillFmt: exportFormat, silent: true });
+          const mime = exportFormat === 'jpeg' ? 'image/jpeg' : (exportFormat === 'webp' ? 'image/webp' : 'image/png');
+          fullCv.toBlob(b => {
+            if (!b) return;
+            const est = sc > 2 ? b.size * Math.pow(sc / 2, 1.65) : b.size;
+            $('#expSummarySize').textContent = (sc > 2 ? '~' : '') + formatBytes(Math.round(est));
+          }, mime, parseFloat($('#expQuality').value) || 0.92);
+        }
+      } catch { $('#expSummarySize').textContent = '—'; }
+    }, 120);
+  }
+
+  async function performExport(quickPng = false) {
+    const fmt = quickPng ? 'png' : exportFormat;
+    const base = ($('#expFilename').value.trim() || 'chartify-export').replace(/[^\w\-а-яА-ЯёЁ.]+/g, '-');
+    try {
+      if (fmt === 'svg') { downloadBlob(new Blob([buildChartSvg(state, { idPrefix: 'exp', embedCss: true, forceTransparent: state.canvas.transparent })], { type: 'image/svg+xml;charset=utf-8' }), `${base}.svg`); toast('SVG скачан'); return; }
+      if (fmt === 'html') { downloadBlob(new Blob([buildHtmlExport()], { type: 'text/html;charset=utf-8' }), `${base}.html`); toast('HTML скачан'); return; }
+      if (fmt === 'xml') { downloadBlob(new Blob([stateToXml(state)], { type: 'application/xml;charset=utf-8' }), `${base}.xml`); toast('XML скачан'); return; }
+      if (fmt === 'json') { downloadBlob(new Blob([JSON.stringify({ version: 5, state, customCodeEnabled, customCss, customHtml }, null, 2)], { type: 'application/json;charset=utf-8' }), `${base}.json`); toast('JSON скачан'); return; }
+      if (fmt === 'csv') { downloadBlob(new Blob([buildCsvExport()], { type: 'text/csv;charset=utf-8' }), `${base}.csv`); toast('CSV скачан'); return; }
+
+      const sc = quickPng ? 2 : (parseInt($('#expScale').value, 10) || 2);
+      const transparent = quickPng ? state.canvas.transparent : (fmt !== 'jpeg' && $('#expTransparent').checked);
+      const incHtml = quickPng ? false : $('#expIncludeHtml').checked;
+      const cv = await renderToCanvas({ scale: sc, forceTransparent: transparent, includeHtml: incHtml, bgFillFmt: fmt, silent: false });
+      const mime = fmt === 'jpeg' ? 'image/jpeg' : (fmt === 'webp' ? 'image/webp' : 'image/png');
+      const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+      cv.toBlob(b => { if (!b) { toast('Ошибка экспорта', 'err'); return; } downloadBlob(b, `${base}.${ext}`); toast(`${ext.toUpperCase()} скачан (${cv.width}×${cv.height})`); }, mime, parseFloat($('#expQuality').value) || 0.92);
+    } catch (e) { toast('Ошибка: ' + e.message, 'err'); }
+  }
+
+  /* ==================== CSV ИМПОРТ ==================== */
+  function parseCsv(text) {
+    const lines = text.trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) throw new Error('Нужно минимум 2 строки');
+    const sep = lines[0].includes('\t') ? '\t' : (lines[0].split(';').length > lines[0].split(',').length ? ';' : ',');
+    const split = (ln) => { const out = []; let c = '', q = false; for (let i = 0; i < ln.length; i++) { if (ln[i] === '"') { q = !q; continue; } if (ln[i] === sep && !q) { out.push(c.trim()); c = ''; continue; } c += ln[i]; } out.push(c.trim()); return out; };
+    const head = split(lines[0]); if (head.length < 2) throw new Error('Нужно минимум 2 колонки');
+    const pal = PALETTES[state.theme.palette]?.colors || PALETTES.teamify.colors;
+    const labels = [], series = head.slice(1).map((n, i) => ({ name: n || `Серия ${i + 1}`, color: pal[i % pal.length], values: [] }));
+    for (let r = 1; r < lines.length; r++) {
+      const cols = split(lines[r]); labels.push(cols[0] || `Строка ${r}`);
+      series.forEach((ser, si) => { const v = parseFloat(String(cols[si + 1] ?? '0').replace(/\s/g, '').replace(',', '.')); ser.values.push(Number.isFinite(v) ? v : 0); });
+    }
+    state.data.labels = labels; state.data.series = series; state.data.sliceColors = [];
+  }
+
+  /* ==================== НАВИГАЦИЯ ==================== */
+  function switchView(view) {
+    activeView = view;
+    $$('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    $$('.view').forEach(v => v.classList.toggle('active', v.id === `view-${view}`));
+    if (view === 'code') syncXmlFromState();
+    if (view === 'data') renderDataTable();
+    requestAnimationFrame(() => renderChart());
+  }
+
+  /* ==================== ПРИВЯЗКА СОБЫТИЙ ==================== */
+  function showTooltipFor(target, clientX, clientY) {
+    const tt = $('#chartTooltip');
+    tt.innerHTML = `<div class="tt-lbl">${escHtml(target.dataset.tipLabel)}</div><div class="tt-val">${escHtml(target.dataset.tipValue)}</div><div class="tt-ser">${escHtml(target.dataset.tipSeries)}</div>`;
+    tt.style.left = Math.min(window.innerWidth - 170, Math.max(10, clientX + 14)) + 'px';
+    tt.style.top = Math.min(window.innerHeight - 90, Math.max(10, clientY - 76)) + 'px';
+    tt.classList.add('show');
+  }
+
+  function bindEvents() {
+    $$('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    const openExport = () => { $('#expTransparent').checked = state.canvas.transparent; $('#exportModal').classList.add('open'); refreshExportPreview(); };
+    $('#openExportBtn').addEventListener('click', openExport);
+    $('#railExportBtn').addEventListener('click', openExport);
+    $('#statExportCard').addEventListener('click', openExport);
+    $('#statExportCard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openExport(); } });
+    $('#quickPngBtn').addEventListener('click', () => performExport(true));
+
+    $('#shareBtn').addEventListener('click', async () => {
+      try {
+        const b64 = encodeBase64Url(JSON.stringify({ state, customCodeEnabled, customCss, customHtml }));
+        const url = `${location.origin}${location.pathname}#chart=${b64}`;
+        if (url.length > 16000) { toast('График слишком большой для ссылки — экспортируйте JSON', 'err'); return; }
+        await navigator.clipboard.writeText(url);
+        toast('Ссылка скопирована в буфер');
+      } catch { toast('Не удалось скопировать ссылку', 'err'); }
+    });
+
+    $('#resetProjectBtn').addEventListener('click', () => {
+      if (!confirm('Сбросить текущий график к исходному шаблону? (Можно отменить через Ctrl+Z)')) return;
+      state = createDefaultState(); customCss = DEFAULT_CSS; customHtml = DEFAULT_HTML; customCodeEnabled = false;
+      $('#cssEditor').value = customCss; $('#htmlEditor').value = customHtml; $('#enableCustomCode').checked = false;
+      $('#expIncludeHtml').checked = false;
+      syncAll(); toast('Сброшено к шаблону');
+    });
+
+    $('#globalSearch').addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const q = e.target.value.trim();
+      $('#docSearch').value = q;
+      switchView('docs');
+      const ql = q.toLowerCase();
+      $$('.doc-section').forEach(sec => sec.classList.toggle('hidden', !!ql && !sec.textContent.toLowerCase().includes(ql)));
+    });
+
+    $('#drawerToggleBtn').addEventListener('click', () => { $('#view-studio').classList.toggle('drawer-closed'); setTimeout(applyZoom, 60); });
+    $$('.d-tab').forEach(b => b.addEventListener('click', () => {
+      $$('.d-tab').forEach(x => x.classList.remove('active'));
+      $$('.d-pane').forEach(p => p.classList.remove('active'));
+      b.classList.add('active'); $(`#dpane-${b.dataset.dtab}`).classList.add('active');
+    }));
+
+    $$('#modeToggle button').forEach(b => b.addEventListener('click', () => {
+      state.mode = b.dataset.mode;
+      if (state.mode === 'presentation') { state.canvas.width = 1280; state.canvas.height = 720; state.canvas.padding = 58; }
+      else { state.canvas.width = 1080; state.canvas.height = 1080; state.canvas.padding = 56; }
+      zoomMode = 'fit'; onStateChange();
+    }));
+
+    $('#chartTypeGrid').addEventListener('click', e => { const b = e.target.closest('.type-btn'); if (b) { state.type = b.dataset.type; onStateChange({ refreshTable: true }); } });
+    $('#paletteGrid').addEventListener('click', e => { const b = e.target.closest('.palette-btn'); if (b) applyPalette(b.dataset.palette); });
+    $$('.preset-pill').forEach(p => p.addEventListener('click', () => applyPreset(p.dataset.preset)));
+
+    $('#sizePresetSelect').addEventListener('change', e => {
+      if (e.target.value === 'custom') return;
+      const [w, h] = e.target.value.split('x').map(Number);
+      state.canvas.width = w; state.canvas.height = h; zoomMode = 'fit'; onStateChange();
+    });
+
+    const bind = (sel, evt, fn) => $(sel).addEventListener(evt, e => { fn(e.target); onStateChange(); });
+    bind('#inWidth', 'input', el => state.canvas.width = parseNum(el.value, 1280, 320, 4096));
+    bind('#inHeight', 'input', el => state.canvas.height = parseNum(el.value, 720, 240, 4096));
+    bind('#inPadding', 'input', el => state.canvas.padding = parseNum(el.value, 58, 16, 200));
+    bind('#inRadius', 'input', el => state.canvas.radius = parseNum(el.value, 16, 0, 120));
+    bind('#inTransparent', 'change', el => state.canvas.transparent = el.checked);
+    bind('#inGradient', 'change', el => state.canvas.gradient = el.checked);
+    bind('#inBg', 'input', el => state.canvas.background = el.value);
+    bind('#inBg2', 'input', el => state.canvas.background2 = el.value);
+    bind('#inShowBorder', 'change', el => state.canvas.showBorder = el.checked);
+    bind('#inBorderColor', 'input', el => state.canvas.borderColor = el.value);
+    bind('#inBorderWidth', 'input', el => state.canvas.borderWidth = parseNum(el.value, 1, 0, 24));
+    bind('#inTitle', 'input', el => state.texts.title = el.value);
+    bind('#inSubtitle', 'input', el => state.texts.subtitle = el.value);
+    bind('#inTitleSize', 'input', el => state.texts.titleSize = parseNum(el.value, 32, 10, 96));
+    bind('#inSubtitleSize', 'input', el => state.texts.subtitleSize = parseNum(el.value, 16, 8, 56));
+    bind('#inTitleAlign', 'change', el => state.texts.titleAlign = el.value);
+    bind('#inPrefix', 'input', el => state.format.prefix = el.value);
+    bind('#inSuffix', 'input', el => state.format.suffix = el.value);
+    bind('#inDecimals', 'input', el => state.format.decimals = Math.round(parseNum(el.value, 0, 0, 3)));
+    bind('#inSpaceSep', 'change', el => state.format.spaceSep = el.checked);
+    bind('#inTargetOn', 'change', el => state.target.enabled = el.checked);
+    bind('#inTargetVal', 'input', el => state.target.value = parseNum(el.value, 0));
+    bind('#inTargetLabel', 'input', el => state.target.label = el.value);
+    bind('#inTargetColor', 'input', el => state.target.color = el.value);
+    bind('#inXAxis', 'input', el => state.texts.xAxis = el.value);
+    bind('#inYAxis', 'input', el => state.texts.yAxis = el.value);
+    bind('#inFootnote', 'input', el => state.texts.footnote = el.value);
+    bind('#inWatermark', 'input', el => state.texts.watermark = el.value);
+    bind('#inLegendPos', 'change', el => state.theme.legendPosition = el.value);
+    bind('#inFont', 'change', el => state.theme.font = el.value);
+    bind('#inTextColor', 'input', el => state.theme.textColor = el.value);
+    bind('#inMutedColor', 'input', el => state.theme.mutedColor = el.value);
+    bind('#inGridColor', 'input', el => state.theme.gridColor = el.value);
+    bind('#inBarRadius', 'input', el => state.style.barRadius = parseNum(el.value, 8, 0, 40));
+    bind('#inBarGap', 'input', el => state.style.barGap = parseNum(el.value, 0.28, 0.05, 0.75));
+    bind('#inStrokeW', 'input', el => state.style.strokeWidth = parseNum(el.value, 3.5, 1, 12));
+    bind('#inDotSize', 'input', el => state.style.dotSize = parseNum(el.value, 5, 1, 16));
+    bind('#inDonut', 'input', el => state.style.donutRatio = parseNum(el.value, 0.56, 0.2, 0.85));
+    bind('#inValueSize', 'input', el => state.style.valueSize = parseNum(el.value, 13, 8, 28));
+    bind('#inGridMode', 'change', el => state.style.gridMode = el.value);
+    bind('#inGridDashed', 'change', el => state.style.gridDashed = el.checked);
+    bind('#inShowAxes', 'change', el => state.style.showAxes = el.checked);
+    bind('#inAreaDash2', 'change', el => state.style.areaDash2 = el.checked);
+    bind('#inSmooth', 'change', el => state.style.smooth = el.checked);
+    bind('#inShowDots', 'change', el => state.style.showDots = el.checked);
+    bind('#inShowValues', 'change', el => state.style.showValues = el.checked);
+    bind('#inShadow', 'change', el => state.style.shadow = el.checked);
+    bind('#inPiePercent', 'change', el => state.style.piePercent = el.checked);
+
+    $('#safeToggle').addEventListener('change', e => $('#safeGuide').style.display = e.target.checked ? 'block' : 'none');
+    $('#zoomFitBtn').addEventListener('click', () => { zoomMode = 'fit'; applyZoom(); });
+    $('#zoomInBtn').addEventListener('click', () => { zoomMode = Math.min(2.5, +(currentScale + 0.15).toFixed(2)); applyZoom(); });
+    $('#zoomOutBtn').addEventListener('click', () => { zoomMode = Math.max(0.2, +(currentScale - 0.15).toFixed(2)); applyZoom(); });
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => { if (activeView === 'studio' && zoomMode === 'fit') applyZoom(); }).observe($('#viewport'));
+    } else {
+      window.addEventListener('resize', () => { if (zoomMode === 'fit') applyZoom(); });
+    }
+
+    const tt = $('#chartTooltip');
+    $('#artboardInner').addEventListener('mousemove', e => {
+      if (tooltipPinned) return;
+      const t = e.target.closest('[data-tip-value]');
+      if (!t) { tt.classList.remove('show'); return; }
+      showTooltipFor(t, e.clientX, e.clientY);
+    });
+    $('#artboardInner').addEventListener('click', e => {
+      const t = e.target.closest('[data-tip-value]');
+      if (!t) { tooltipPinned = false; tt.classList.remove('show'); return; }
+      tooltipPinned = true; showTooltipFor(t, e.clientX, e.clientY);
+    });
+    $('#artboardInner').addEventListener('mouseleave', () => { if (!tooltipPinned) tt.classList.remove('show'); });
+    document.addEventListener('click', e => { if (!e.target.closest('#artboardInner')) { tooltipPinned = false; tt.classList.remove('show'); } });
+
+    $('#dataTable').addEventListener('input', e => {
+      const t = e.target;
+      if (t.dataset.serColor !== undefined) { state.data.series[+t.dataset.serColor].color = t.value; syncXmlFromState(); renderChart(); pushHistoryDebounced(); scheduleAutosave(); }
+      else if (t.dataset.sliceColor !== undefined) { state.data.sliceColors[+t.dataset.sliceColor] = t.value; syncXmlFromState(); renderChart(); pushHistoryDebounced(); scheduleAutosave(); }
+      else if (t.dataset.serName !== undefined) { state.data.series[+t.dataset.serName].name = t.value; syncXmlFromState(); renderChart(); pushHistoryDebounced(); scheduleAutosave(); }
+      else if (t.dataset.rowLabel !== undefined) { state.data.labels[+t.dataset.rowLabel] = t.value; syncXmlFromState(); renderChart(); pushHistoryDebounced(); scheduleAutosave(); }
+      else if (t.dataset.cellR !== undefined) { state.data.series[+t.dataset.cellS].values[+t.dataset.cellR] = Number.isFinite(parseFloat(t.value)) ? parseFloat(t.value) : 0; syncXmlFromState(); renderChart(); pushHistoryDebounced(); scheduleAutosave(); }
+    });
+    $('#dataTable').addEventListener('paste', e => {
+      const txt = e.clipboardData?.getData('text/plain') || '';
+      if (txt.includes('\t') && txt.trim().includes('\n')) {
+        e.preventDefault();
+        try { parseCsv(txt); syncAll(); toast('Таблица вставлена из буфера'); } catch (err) { toast(err.message, 'err'); }
+      }
+    });
+    $('#dataTable').addEventListener('click', e => {
+      const d = e.target.dataset;
+      if (d.delRow !== undefined && state.data.labels.length > 1) { state.data.labels.splice(+d.delRow, 1); state.data.sliceColors?.splice(+d.delRow, 1); state.data.series.forEach(s => s.values.splice(+d.delRow, 1)); syncAll(); }
+      else if (d.delSer !== undefined && state.data.series.length > 1) { state.data.series.splice(+d.delSer, 1); syncAll(); }
+    });
+    $('#addRowBtn').addEventListener('click', () => { state.data.labels.push(`Пункт ${state.data.labels.length + 1}`); state.data.series.forEach(s => s.values.push(Math.round(25 + Math.random() * 70))); syncAll(); });
+    $('#addSeriesBtn').addEventListener('click', () => { const pal = PALETTES[state.theme.palette]?.colors || PALETTES.teamify.colors; state.data.series.push({ name: `Серия ${state.data.series.length + 1}`, color: pal[state.data.series.length % pal.length], values: state.data.labels.map(() => Math.round(20 + Math.random() * 75)) }); syncAll(); });
+    $('#sortDescBtn').addEventListener('click', () => sortRows('desc'));
+    $('#sortAscBtn').addEventListener('click', () => sortRows('asc'));
+    $('#randomDataBtn').addEventListener('click', () => { state.data.series.forEach(s => s.values = state.data.labels.map(() => Math.round(18 + Math.random() * 80))); syncAll(); toast('Новые числа сгенерированы (Ctrl+Z для отмены)'); });
+    $('#toggleCsvBtn').addEventListener('click', () => { const b = $('#csvBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; });
+    $('#cancelCsvBtn').addEventListener('click', () => $('#csvBox').style.display = 'none');
+    $('#applyCsvBtn').addEventListener('click', () => { try { parseCsv($('#csvInput').value); $('#csvBox').style.display = 'none'; syncAll(); toast('CSV импортирован'); } catch (err) { toast(err.message, 'err'); } });
+
+    $('#codeTabXml').addEventListener('click', () => { $('#codeTabXml').classList.add('active'); $('#codeTabHtml').classList.remove('active'); $('#pane-xml').classList.add('active'); $('#pane-html').classList.remove('active'); syncXmlFromState(); });
+    $('#codeTabHtml').addEventListener('click', () => { $('#codeTabHtml').classList.add('active'); $('#codeTabXml').classList.remove('active'); $('#pane-html').classList.add('active'); $('#pane-xml').classList.remove('active'); });
+    const applyXml = () => {
+      try {
+        state = xmlToState($('#xmlEditor').value);
+        syncGuiFromState(); renderDataTable(); renderChart(); pushHistoryDebounced(); scheduleAutosave();
+        $('#xmlStatus').className = 'status-line ok'; $('#xmlStatus').textContent = '✓ XML применён';
+      } catch (err) { $('#xmlStatus').className = 'status-line err'; $('#xmlStatus').textContent = '✕ Ошибка XML: ' + err.message; }
+    };
+    $('#xmlEditor').addEventListener('input', () => { if ($('#xmlAutoSync').checked) { clearTimeout(xmlTimer); xmlTimer = setTimeout(applyXml, 260); } });
+    $('#xmlApplyBtn').addEventListener('click', applyXml);
+    $('#xmlFormatBtn').addEventListener('click', () => { try { $('#xmlEditor').value = stateToXml(xmlToState($('#xmlEditor').value)); $('#xmlStatus').className = 'status-line ok'; $('#xmlStatus').textContent = '✓ Отформатировано'; } catch (e) { $('#xmlStatus').className = 'status-line err'; $('#xmlStatus').textContent = '✕ ' + e.message; } });
+    $('#xmlDownloadBtn').addEventListener('click', () => { downloadBlob(new Blob([$('#xmlEditor').value], { type: 'application/xml;charset=utf-8' }), 'chartify-config.xml'); toast('XML скачан'); });
+
+    $('#enableCustomCode').addEventListener('change', e => { customCodeEnabled = e.target.checked; renderChart(); scheduleAutosave(); });
+    $('#cssEditor').addEventListener('input', e => { customCss = e.target.value; renderChart(); scheduleAutosave(); });
+    $('#htmlEditor').addEventListener('input', e => { customHtml = e.target.value; renderChart(); scheduleAutosave(); });
+    $('#applyHtmlCssBtn').addEventListener('click', () => { customCss = $('#cssEditor').value; customHtml = $('#htmlEditor').value; renderChart(); scheduleAutosave(); toast('HTML + CSS применены'); });
+    $('#resetCssBtn').addEventListener('click', () => { customCss = DEFAULT_CSS; $('#cssEditor').value = customCss; renderChart(); scheduleAutosave(); });
+    $('#resetHtmlBtn').addEventListener('click', () => { customHtml = DEFAULT_HTML; $('#htmlEditor').value = customHtml; renderChart(); scheduleAutosave(); });
+    $('#clearHtmlBtn').addEventListener('click', () => { customHtml = ''; $('#htmlEditor').value = ''; renderChart(); scheduleAutosave(); });
+    $('#cssChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $('#cssEditor').value += '\n' + c.dataset.insert; customCss = $('#cssEditor').value; renderChart(); scheduleAutosave(); });
+
+    $$('.docs-nav-item').forEach(b => b.addEventListener('click', () => {
+      $$('.docs-nav-item').forEach(x => x.classList.toggle('active', x === b));
+      $('#docSearch').value = ''; $$('.doc-section').forEach(s => s.classList.remove('hidden'));
+      const sec = $(`[data-doc-id="${b.dataset.doc}"]`);
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    $('#docSearch').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      $$('.doc-section').forEach(sec => sec.classList.toggle('hidden', !!q && !sec.textContent.toLowerCase().includes(q)));
+    });
+    $('#loadSampleXmlBtn').addEventListener('click', () => { $('#xmlEditor').value = SAMPLE_XML; applyXml(); switchView('code'); $('#codeTabXml').click(); toast('Комбо-пример загружен'); });
+    $('#loadSampleBadgeBtn').addEventListener('click', () => { customCss = DEFAULT_CSS; customHtml = DEFAULT_HTML; customCodeEnabled = true; $('#cssEditor').value = customCss; $('#htmlEditor').value = customHtml; $('#enableCustomCode').checked = true; renderChart(); scheduleAutosave(); switchView('studio'); toast('Плашка применена'); });
+
+    $('#openDraftsBtn').addEventListener('click', () => { renderDraftsList(); $('#draftNameInput').value = state.texts.title.slice(0, 36) || 'Новый график'; $('#draftsModal').classList.add('open'); });
+    $('#closeDraftsBtn').addEventListener('click', () => $('#draftsModal').classList.remove('open'));
+    $('#draftsModal').addEventListener('click', e => { if (e.target.id === 'draftsModal') $('#draftsModal').classList.remove('open'); });
+    $('#saveDraftBtn').addEventListener('click', () => {
+      const name = $('#draftNameInput').value.trim() || 'Черновик';
+      const list = getDrafts();
+      list.unshift({ name, date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), type: state.type, state: clone(state), customCodeEnabled, customCss, customHtml });
+      setDrafts(list.slice(0, 25)); renderDraftsList(); toast('Черновик сохранён');
+    });
+    $('#draftsList').addEventListener('click', e => {
+      const d = e.target.dataset;
+      if (d.loadDraft !== undefined) {
+        const item = getDrafts()[+d.loadDraft]; if (!item) return;
+        state = mergeLoadedState(item.state); customCss = item.customCss ?? DEFAULT_CSS; customHtml = item.customHtml ?? DEFAULT_HTML; customCodeEnabled = item.customCodeEnabled ?? false;
+        $('#cssEditor').value = customCss; $('#htmlEditor').value = customHtml; $('#enableCustomCode').checked = customCodeEnabled;
+        $('#draftsModal').classList.remove('open'); syncAll(); toast('Черновик открыт');
+      } else if (d.delDraft !== undefined) {
+        const list = getDrafts(); list.splice(+d.delDraft, 1); setDrafts(list); renderDraftsList();
+      }
+    });
+
+    $('#undoBtn').addEventListener('click', undo);
+    $('#redoBtn').addEventListener('click', redo);
+    $('#importBtn').addEventListener('click', () => $('#importFile').click());
+    $('#importFile').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const txt = String(r.result);
+          if (f.name.endsWith('.xml')) { state = xmlToState(txt); syncAll(); toast('XML загружен'); }
+          else if (f.name.endsWith('.json')) {
+            const p = JSON.parse(txt); if (p.state) state = mergeLoadedState(p.state);
+            if (typeof p.customCss === 'string') { customCss = p.customCss; $('#cssEditor').value = customCss; }
+            if (typeof p.customHtml === 'string') { customHtml = p.customHtml; $('#htmlEditor').value = customHtml; }
+            if (typeof p.customCodeEnabled === 'boolean') { customCodeEnabled = p.customCodeEnabled; $('#enableCustomCode').checked = customCodeEnabled; }
+            syncAll(); toast('Проект загружен');
+          } else { parseCsv(txt); syncAll(); toast('CSV загружен'); }
+        } catch (err) { toast('Ошибка: ' + err.message, 'err'); }
+        e.target.value = '';
+      };
+      r.readAsText(f, 'utf-8');
+    });
+
+    $('#closeExportBtn').addEventListener('click', () => $('#exportModal').classList.remove('open'));
+    $('#exportModal').addEventListener('click', e => { if (e.target.id === 'exportModal') $('#exportModal').classList.remove('open'); });
+    $('#exportFormatGrid').addEventListener('click', e => { const b = e.target.closest('.fmt-btn'); if (!b) return; $$('#exportFormatGrid .fmt-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); exportFormat = b.dataset.fmt; updateStats(); refreshExportPreview(); });
+    $('#expScale').addEventListener('change', refreshExportPreview);
+    $('#expTransparent').addEventListener('change', refreshExportPreview);
+    $('#expIncludeHtml').addEventListener('change', refreshExportPreview);
+    $('#expQuality').addEventListener('input', e => { $('#expQualityVal').textContent = Math.round(parseFloat(e.target.value) * 100) + '%'; refreshExportPreview(); });
+    $('#downloadExportBtn').addEventListener('click', () => performExport(false));
+    $('#copySvgBtn').addEventListener('click', async () => { try { await navigator.clipboard.writeText(buildChartSvg(state, { idPrefix: 'exp', embedCss: true, forceTransparent: state.canvas.transparent })); toast('SVG скопирован'); } catch { toast('Копирование недоступно', 'err'); } });
+    $('#copyImgBtn').addEventListener('click', async () => {
+      try {
+        const cv = await renderToCanvas({ scale: parseInt($('#expScale').value, 10) || 2, forceTransparent: $('#expTransparent').checked, includeHtml: $('#expIncludeHtml').checked, bgFillFmt: 'png', silent: false });
+        cv.toBlob(async b => { if (!b) return; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('PNG скопирован'); } catch { toast('Недоступно в этом браузере', 'err'); } }, 'image/png');
+      } catch (e) { toast(e.message, 'err'); }
+    });
+
+    window.addEventListener('keydown', e => {
+      const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyE') { e.preventDefault(); openExport(); }
+      else if (e.key === 'F1') { e.preventDefault(); switchView('docs'); }
+      else if (!inField && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      else if (e.key === 'Escape') { $('#exportModal').classList.remove('open'); $('#draftsModal').classList.remove('open'); }
+    });
+  }
+
+  /* ==================== ЗАПУСК ==================== */
+  loadInitialPayload();
+  $('#chartTypeGrid').innerHTML = CHART_TYPES.map(t => `<button class="type-btn" data-type="${t.id}"><svg viewBox="0 0 24 24">${t.svg}</svg><div><strong>${t.label}</strong><span>${t.sub}</span></div></button>`).join('');
+  $('#paletteGrid').innerHTML = Object.entries(PALETTES).map(([k, p]) => `<button class="palette-btn" data-palette="${k}">${p.name}<div class="swatches">${p.colors.map(c => `<span style="background:${c}"></span>`).join('')}</div></button>`).join('');
+  $('#cssEditor').value = customCss;
+  $('#htmlEditor').value = customHtml;
+  $('#sampleXmlPre').textContent = SAMPLE_XML;
+  bindEvents();
+  syncAll({ fromHistory: false });
+})();
+</script>
+</body>
+</html>
